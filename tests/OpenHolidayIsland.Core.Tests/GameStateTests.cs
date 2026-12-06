@@ -358,6 +358,13 @@ public sealed class GameStateTests : IDisposable
         // The next map row lies half a tile to the right in the views 0 and 1, to the left in 2 and 3.
         var (nx, _) = renderer.MapCellToWorld(61, 60);
         Assert.Equal(rotation < 2 ? 32 : -32, nx - x);
+
+        // the edges and corners of the map, where turned corner heights fall outside the grid
+        foreach (var (r, c) in new[] { (1, 1), (1, 249), (249, 1), (249, 249) })
+        {
+            var (cx, cy) = renderer.MapCellToWorld(r, c);
+            Assert.Null(Record.Exception(() => renderer.Collect(cx - 200, cy - 200, 400, 400)));
+        }
     }
 
     [Fact]

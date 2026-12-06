@@ -123,7 +123,7 @@ public sealed class IsoMapRenderer
     private int ViewHeight(int viewRow, int viewCol)
     {
         var (r, c) = ViewVertexToMap(viewRow, viewCol);
-        return r is >= 0 and <= LastIndex && c is >= 0 and <= LastIndex ? _session.RuntimeGrids[HeightGrid].GetValue(r, c) : 0;
+        return r is >= FirstCell and <= LastCell && c is >= FirstCell and <= LastCell ? _session.RuntimeGrids[HeightGrid].GetValue(r, c) : 0;
     }
 
     /// <summary>Inverse of <see cref="CellToWorld"/> for flat ground (the tile centre is at +32/+16).</summary>
@@ -291,12 +291,13 @@ public sealed class IsoMapRenderer
         var frames = _tables.AnimationFrames;
         foreach (var figure in figures)
         {
-            if ((uint)figure.Frame >= (uint)frames.Count)
+            var frameIndex = ViewFrame(figure.Frame);
+            if ((uint)frameIndex >= (uint)frames.Count)
             {
                 continue;
             }
 
-            var frame = frames[figure.Frame];
+            var frame = frames[frameIndex];
             var (viewRow, viewCol) = MapToView(figure.Row, figure.Col);
             var (wx, wy) = CellToWorld(viewRow, viewCol);
             var elevation = figure.Row is >= 1 and <= 249 && figure.Col is >= 1 and <= 249 ? Lift(figure.Row, figure.Col) : 0; // ships and planes start at the corners
@@ -313,8 +314,27 @@ public sealed class IsoMapRenderer
         }
     }
 
+    // Pictures in groups of eight directions: planes, their shadows and cars (0x6B..0xCA), boats and ships
+    // (0x123..0x14A). A turned view looks two directions further round (DS:33F0).
+    private int ViewFrame(int frame)
+    {
+        if (_rotation == 0)
+        {
+            return frame;
+        }
+
+        var start = frame is >= 0x6b and < 0xcb ? 0x6b : frame is >= 0x123 and < 0x14b ? 0x123 : -1;
+        if (start < 0)
+        {
+            return frame;
+        }
+
+        var look = (frame - start) % 8;
+        return frame - look + ((look + 8 - (2 * _rotation)) % 8);
+    }
+
     // Figure offsets are pixels of view 0 around the cell centre (31, 15); turned with the map. The pictures
-    // themselves keep their direction (the original turns them as well, 1068:7A14).
+    // turn by ViewFrame.
     private (int X, int Y) TurnOffset(int x, int y)
     {
         if (_rotation == 0)
