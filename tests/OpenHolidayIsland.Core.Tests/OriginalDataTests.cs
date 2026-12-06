@@ -1,0 +1,550 @@
+using OpenHolidayIsland.Core.Data;
+using OpenHolidayIsland.Core.Media;
+using OpenHolidayIsland.Core.Platform;
+using OpenHolidayIsland.Core.Simulation;
+using OpenHolidayIsland.Core.Ui;
+using OpenHolidayIsland.Core.Ui.Windows;
+using OpenHolidayIsland.Core.World;
+
+namespace OpenHolidayIsland.Core.Tests;
+
+/// <summary>
+/// Checks against a local original installation (OPENHOLIDAYISLAND_DATA or data/cd). Without one these tests
+/// pass without doing anything.
+/// </summary>
+public sealed class OriginalDataTests
+{
+    private static string? Install()
+    {
+        var explicitPath = Environment.GetEnvironmentVariable("OPENHOLIDAYISLAND_DATA");
+        if (!string.IsNullOrEmpty(explicitPath))
+        {
+            return explicitPath;
+        }
+
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            var candidate = TestData.Disc(dir.FullName, "cd");
+            if (Directory.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
+    }
+
+    [Fact]
+    public void Slope_shapes_follow_from_the_vertex_heights_in_every_scenario()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        foreach (var scenario in GameDataInstallation.Open(root).EnumerateScenarios())
+        {
+            var grids = GameSession.Start(root, scenario).RuntimeGrids;
+            var h = grids[0];
+            var wrong = 0;
+            for (var r = 2; r <= 248; r++)
+            {
+                for (var c = 2; c <= 248; c++)
+                {
+                    if (Terrain.ShapeFor(h.GetValue(r - 1, c - 1), h.GetValue(r - 1, c), h.GetValue(r, c - 1), h.GetValue(r, c))
+                        != grids[3].GetValue(r, c))
+                    {
+                        wrong++;
+                    }
+                }
+            }
+
+            Assert.True(wrong == 0, $"{scenario}: {wrong} cells differ");
+        }
+    }
+
+    [Fact]
+    public void Settlement_weights_and_location_maps_are_read_from_the_original_files()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var installation = GameDataInstallation.Open(root);
+        var weights = EconomyWeights.Load(installation);
+        Assert.Equal(new Weight(2, 3, 0, 255), weights[WeightIndex.HouseLocation]);
+        Assert.Equal(1000, weights.MaxPrice[1]);
+        foreach (var scenario in installation.EnumerateScenarios())
+        {
+            var location = GameSession.Start(root, scenario).Location.Values.ToArray();
+            Assert.True(location.Count(v => v == LocationMap.Neutral) > 4000, scenario);
+            Assert.True(location.Count(v => v > 200) > 100, scenario);
+        }
+    }
+
+    [Fact]
+    public void Every_scenario_brings_its_buildings_and_owners()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var installation = GameDataInstallation.Open(root);
+        var tables = Graphics.GraphicsTables.Load(installation);
+        foreach (var scenario in installation.EnumerateScenarios())
+        {
+            var session = GameSession.Start(root, scenario);
+            var stored = session.Scenario.State;
+            Assert.True(stored is { Buildings.Count: > 30 }, scenario);
+
+            var state = new GameState(session, GameRules.Load(installation, tables, session.BuildingCatalog));
+            var matching = stored.Buildings.Count(b => state.BuildingAt(b.Row, b.Col) is { } placed
+                && placed.Charge == b.Charge && placed.CurrentStars == b.Stars && state.Connection(placed) == b.Connection);
+            Assert.True(matching >= stored.Buildings.Count * 9 / 10, $"{scenario}: {matching} of {stored.Buildings.Count}");
+        }
+    }
+
+    [Fact]
+    public void Every_window_of_the_game_screen_paints_and_every_music_track_renders()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var saves = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        try
+        {
+            var ui = new GameUi(root, saves);
+            ui.Render();
+            ui.Open(() => new StartWindow(ui)).ScenarioPage = true;
+            ui.Render();
+            // "Touristenfalle": in some scenarios the event list leaves the new buildings switched off.
+            ui.StartScenario(ui.Installation.EnumerateScenarios().Single(s => s.Contains("URLAUBER", StringComparison.OrdinalIgnoreCase)));
+            ui.Open(() => new FinanceWindow(ui));
+            ui.Open(() => new OverviewWindow(ui));
+            ui.Open(() => new BuildingsWindow(ui));
+            ui.Open(() => new OptionsWindow(ui));
+            ui.Open(() => new FileWindow(ui));
+            ui.Open(() => new NewsWindow(ui));
+            ui.Open(() => new SabotageWindow(ui));
+            ui.Open(() => new InfoWindow(ui)).Show(100, 100);
+            ui.Open(() => new ExitWindow(ui));
+            for (var category = 0; category < 12; category++)
+            {
+                if (category != 7)
+                {
+                    ui.Open(() => new BuildWindow(ui)).ShowCategory(category);
+                    ui.Render();
+                }
+            }
+
+            foreach (var page in Enum.GetValues<FinancePage>())
+            {
+                ui.Open(() => new FinanceWindow(ui)).Page = page;
+                ui.Render();
+            }
+
+            for (var day = 0; day < 400; day++)
+            {
+                ui.State!.AdvanceDay();
+            }
+
+            ui.Render();
+            var news = new List<NewsItem>();
+            ui.State!.NewsPublished += news.Add;
+            for (var day = 0; day < 700; day++)
+            {
+                ui.State.AdvanceDay();
+            }
+
+            Assert.Contains(17, ui.State.UnlockedTypes); // the villa appears after about a year
+            Assert.Contains(17, ui.State.BuildMenuTypes(0));
+            foreach (var item in news)
+            {
+                Assert.NotEmpty(ui.NewsText(item));
+                ui.Open(() => new NewsWindow(ui)).Show(item);
+                ui.Update(0.2);
+                ui.Render();
+            }
+
+            Assert.Contains(news, n => n.Offer == NewsOffer.Auction);
+            foreach (var zoom in MainWindow.ZoomLevels)
+            {
+                ui.Main!.SetZoom(zoom);
+                ui.Render();
+            }
+
+            // Every open window once in the original look and back.
+            ui.Open(() => new SabotageWindow(ui));
+            ui.Open(() => new FileWindow(ui));
+            ui.Open(() => new OptionsWindow(ui));
+            ui.Settings.Modern = false;
+            ui.Render();
+            ui.Settings.Modern = true;
+            ui.Render();
+            ui.PlayIntro();
+            ui.Update(1);
+            ui.Render();
+
+            var save = ui.SaveGame("test");
+            ui.LoadGame(save);
+            Assert.NotNull(ui.State);
+
+            foreach (var (_, file) in OptionsWindow.Tracks)
+            {
+                using var midi = ui.Installation.Files.OpenRead($"{ui.Installation.RootPrefix}MUSIK/{file}");
+                Assert.True(MidiSynthesizer.Render(midi, 8000).Samples.Length > 8000, file);
+            }
+
+            using var wave = ui.Installation.Files.OpenRead($"{ui.Installation.RootPrefix}SOUND/HAMMER.WAV");
+            Assert.NotEmpty(PcmAudio.ReadWave(wave).Samples);
+        }
+        finally
+        {
+            if (Directory.Exists(saves))
+            {
+                Directory.Delete(saves, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Sounds_and_music_of_the_original_reach_the_mixer()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var warnings = new List<string>();
+        var mixer = new AudioMixer();
+        var audio = new GameAudio(GameDataInstallation.Open(root), mixer, warnings.Add);
+        var settings = new UiSettings();
+        var output = new short[2 * 44100];
+
+        audio.Play("HAMMER");
+        audio.Update(settings, string.Empty);
+        mixer.Read(output);
+        Assert.Contains(output, s => s != 0);
+
+        var music = OptionsWindow.Tracks[1].File;
+        audio.Update(settings, music);
+        await audio.Rendering!;
+        audio.Update(settings, music);
+        Array.Clear(output);
+        mixer.Read(output);
+        mixer.Read(output);
+        Assert.Contains(output, s => s != 0);
+        Assert.Empty(warnings);
+
+        // a bank that cannot be read leaves the title to the own synthesizer
+        audio.Update(settings, music, "/no/such/bank.sf2");
+        await audio.Rendering!;
+        audio.Update(settings, music, "/no/such/bank.sf2");
+        Array.Clear(output);
+        mixer.Read(output);
+        mixer.Read(output);
+        Assert.Contains(output, s => s != 0);
+        Assert.Single(warnings);
+
+        // with the bank of the player, where one is installed
+        if (SoundFonts.Find(SoundFonts.Folders(AppPaths.SaveDirectory())) is [var bank, ..])
+        {
+            audio.Update(settings, music, bank);
+            await audio.Rendering!;
+            audio.Update(settings, music, bank);
+            Array.Clear(output);
+            mixer.Read(output);
+            mixer.Read(output);
+            Assert.Contains(output, s => s != 0);
+            Assert.Single(warnings);
+        }
+    }
+
+    [Fact]
+    public void F11_switches_the_full_screen_and_the_choice_is_kept()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var saves = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var ui = new GameUi(root, saves);
+        var keyboard = new KeyboardInput();
+
+        keyboard.Down(ui, HostKey.F11, repeat: false);
+        keyboard.Down(ui, HostKey.F11, repeat: true); // holding the key does not flicker
+        keyboard.Up(ui, HostKey.F11);
+
+        Assert.True(ui.Settings.Fullscreen);
+        Assert.True(new GameUi(root, saves).Settings.Fullscreen);
+        Directory.Delete(saves, recursive: true);
+    }
+
+    [Fact]
+    public void The_game_saves_itself_each_month_and_when_it_is_left()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var saves = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var ui = new GameUi(root, saves);
+        ui.StartScenario(ui.Installation.EnumerateScenarios()[0]);
+        ui.Settings.AutoSaveKeep = 2;
+        ui.Settings.GameSpeed = 1;
+        ui.Settings.Catastrophes = false;
+        var start = ui.State!.Date;
+        for (var i = 0; i < 100_000 && ui.State.Date < start.AddMonths(4); i++)
+        {
+            // answer whatever opens, so that time goes on
+            while (ui.Windows[^1] != ui.Main)
+            {
+                ui.Windows[^1].Close();
+            }
+
+            ui.SetPaused(false);
+            ui.Update(0.25);
+        }
+
+        Assert.Equal(
+            ["Autosave 1", "Autosave 2"],
+            ui.SaveFiles().Select(Path.GetFileNameWithoutExtension).Order());
+        Assert.Equal(Path.GetFileNameWithoutExtension(ui.SaveFiles()[0]), GameUi.AutoSaveName(1));
+
+        var date = ui.State.Date;
+        ui.ShowStartScreen();
+        ui.LoadGame(Path.Combine(saves, GameUi.ExitSave + ".ohsave"));
+        Assert.Equal(date, ui.State!.Date);
+        Directory.Delete(saves, recursive: true);
+    }
+
+    [Fact]
+    public void Panels_of_the_modern_screen_keep_clicks_away_from_the_map()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var ui = new GameUi(root, Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
+        ui.Render(); // the start menu with its pictures
+        ui.SetScreenSize(800, 600);
+        ui.StartScenario(ui.Installation.EnumerateScenarios()[0]);
+        while (ui.Windows[^1] != ui.Main)
+        {
+            ui.Windows[^1].Close();
+        }
+
+        ui.Render();
+        ui.PointerMove(400, 300);
+        Assert.NotNull(ui.Main!.HoverCell());
+        ui.PointerMove(40, 30); // key figures
+        ui.Render();
+        Assert.Null(ui.Main.HoverCell());
+
+        ui.Settings.Modern = false;
+        ui.Render();
+        Assert.Equal(60, ui.Main.MapArea.Y);
+    }
+
+    [Fact]
+    public void The_debug_menu_changes_every_parameter_and_takes_typed_values()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var ui = new GameUi(root, Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
+        ui.StartScenario(ui.Installation.EnumerateScenarios()[0]);
+        var parameters = DebugParameters.For(ui);
+        Assert.Equal(parameters.Count, parameters.Select(p => (p.Group, p.Name)).Distinct().Count());
+        foreach (var p in parameters)
+        {
+            var before = p.Get();
+            p.Apply(before + p.Step);
+            Assert.True(p.Get() == before + p.Step || before + p.Step > p.Max || before < p.Min || Math.Abs(p.Get() - before - p.Step) < 0.01, p.Name);
+            p.Set(before);
+        }
+
+        parameters.Single(p => p.Name == "Straße bauen").Apply(12_345);
+        Assert.Equal(12_345, ui.State!.Economy.RoadCost);
+
+        ui.ToggleDebug();
+        ui.Render();
+        var window = ui.Find<DebugWindow>()!;
+        Assert.False(KeyboardInput.IsTyping(ui));
+        Assert.NotEmpty(window.Parameters);
+    }
+
+    [Fact]
+    public void The_modern_interface_counts_in_credits_and_the_original_in_marks()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var ui = new GameUi(root, Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
+        Assert.Equal($"1.500 {GameUi.CreditsSign}", ui.Money(1500));
+        Assert.Equal($"500 {GameUi.CreditsSign} und DMX", ui.Localize("500 DM und DMX"));
+        Assert.True(Core.Ui.Modern.ModernFont.Shared.Measure(GameUi.CreditsSign) > Core.Ui.Modern.ModernFont.Shared.Measure("H"));
+
+        ui.Settings.Modern = false;
+        Assert.Equal("1.500 DM", ui.Money(1500));
+        ui.Settings.Modern = true;
+        ui.Settings.Credits = false;
+        Assert.Equal("1.500 DM", ui.Money(1500));
+    }
+
+    [Fact]
+    public void The_wheel_scrolls_or_zooms_the_map_as_chosen()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var ui = new GameUi(root, Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
+        ui.SetScreenSize(800, 600);
+        ui.StartScenario(ui.Installation.EnumerateScenarios()[0]);
+        while (ui.Windows[^1] != ui.Main)
+        {
+            ui.Windows[^1].Close();
+        }
+
+        ui.Render();
+        var pointer = new PointerInput();
+        var start = ui.Main!.CenterY;
+        pointer.Wheel(ui, 400, 300, 0, -1, control: false, shift: false);
+        Assert.True(ui.Main.CenterY > start);
+        Assert.Equal(1, ui.Main.Zoom);
+
+        ui.Settings.WheelZooms = true;
+        start = ui.Main.CenterY;
+        pointer.Wheel(ui, 400, 300, 0, 1, control: false, shift: false);
+        Assert.Equal(1.5, ui.Main.Zoom);
+        start = ui.Main.CenterY;
+        pointer.Wheel(ui, 400, 300, 0, -1, control: true, shift: false);
+        Assert.Equal(1.5, ui.Main.Zoom);
+        Assert.True(ui.Main.CenterY > start);
+    }
+
+    [Theory]
+    [InlineData(842, 552)]
+    [InlineData(640, 480)]
+    public void The_modern_tool_buttons_move_to_the_chosen_edge_and_the_build_menu_keeps_clear(int width, int height)
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var ui = new GameUi(root, Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
+        ui.SetScreenSize(width, height);
+        ui.StartScenario(ui.Installation.EnumerateScenarios()[0]);
+        var menu = ui.Open(() => new BuildWindow(ui));
+        menu.ShowCategory(0);
+        foreach (var side in Enum.GetValues<ToolbarSide>())
+        {
+            ui.Settings.Toolbar = side;
+            ui.Render();
+
+            // the dock is the largest panel of the main screen along its edge
+            var dock = ui.Main!.Regions.Select(r => r.Rect).Where(r => r.Width > 80 && r.Height >= 50).MaxBy(r => r.Width * r.Height);
+            Assert.True(dock.X >= 0 && dock.Y >= 0 && dock.Right <= width && dock.Bottom <= height, $"{side}: dock {dock}");
+            Assert.True(side switch
+            {
+                ToolbarSide.Left => dock.X < 20 && dock.Height > dock.Width,
+                ToolbarSide.Right => dock.Right > width - 20 && dock.Height > dock.Width,
+                ToolbarSide.Top => dock.Y < 20 && dock.Width > dock.Height,
+                _ => dock.Bottom > height - 20 && dock.Width > dock.Height,
+            }, $"{side}: dock {dock}");
+            Assert.True(menu.X >= 0 && menu.Y >= 0 && menu.Bounds.Right <= width && menu.Bounds.Bottom <= height, $"{side}: menu {menu.Bounds}");
+            Assert.True(menu.Bounds.Intersect(dock) is { Width: 0 } or { Height: 0 }, $"{side}: menu {menu.Bounds} over dock {dock}");
+        }
+    }
+
+    [Fact]
+    public void Every_news_group_shows_a_picture_on_the_television()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var ui = new GameUi(root, Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
+        ui.SetScreenSize(800, 600);
+        ui.StartScenario(ui.Installation.EnumerateScenarios()[0]);
+        ui.Settings.Modern = false;
+        ui.Settings.Animations = false; // films carry their own picture
+        var empty = new List<int>();
+        // 34-36 are unused placeholders of the data ("#..." texts)
+        foreach (var group in Enumerable.Range(0, 90).Where(g => g is < 34 or > 36))
+        {
+            var tv = ui.Open(() => new NewsWindow(ui));
+            tv.Show(new NewsItem(ui.State!.Date, group, 0, EventKind.Contest, -1, NewsOffer.None, 0));
+            var frame = ui.Render();
+
+            // the picture box of the studio is a single colour while nothing is in it
+            var colours = new HashSet<(byte, byte, byte)>();
+            for (var y = tv.Y + 16 + 76; y < tv.Y + 16 + 192; y += 4)
+            {
+                for (var x = tv.X + 58; x < tv.X + 174; x += 4)
+                {
+                    var o = ((y * frame.Width) + x) * 4;
+                    colours.Add((frame.Pixels[o], frame.Pixels[o + 1], frame.Pixels[o + 2]));
+                }
+            }
+
+            if (colours.Count < 3)
+            {
+                empty.Add(group);
+            }
+
+            tv.Close();
+        }
+
+        Assert.Empty(empty);
+    }
+
+    [Fact]
+    public void Typing_and_wheel_input_drive_the_original_screens()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var saves = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var ui = new GameUi(root, saves);
+        var keyboard = new KeyboardInput();
+        ui.PlayerName = string.Empty;
+        KeyboardInput.Text(ui, "J\u00fcrgen\u20ac");
+        keyboard.Down(ui, HostKey.Backspace, repeat: false);
+        keyboard.Down(ui, HostKey.Backspace, repeat: true);
+        Assert.Equal("J\u00fcrg", ui.PlayerName);
+
+        ui.StartScenario(ui.Installation.EnumerateScenarios()[0]);
+        while (ui.Windows[^1] != ui.Main)
+        {
+            ui.Windows[^1].Close();
+        }
+
+        ui.Render();
+        var pointer = new PointerInput();
+        var main = ui.Main!;
+        pointer.Wheel(ui, 320, 240, 0, 1, control: true, shift: false);
+        Assert.True(main.Zoom > 1);
+        pointer.Wheel(ui, 320, 240, 0, -0.5, control: true, shift: false);
+        Assert.True(main.Zoom > 1);
+        pointer.Wheel(ui, 320, 240, 0, -0.5, control: true, shift: false);
+        Assert.Equal(1, main.Zoom);
+    }
+}

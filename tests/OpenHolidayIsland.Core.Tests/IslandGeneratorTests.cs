@@ -1,0 +1,37 @@
+using OpenHolidayIsland.Core.World;
+
+namespace OpenHolidayIsland.Core.Tests;
+
+public sealed class IslandGeneratorTests
+{
+    [Theory]
+    [InlineData(IslandShape.Atoll)]
+    [InlineData(IslandShape.Archipelago)]
+    [InlineData(IslandShape.SingleIsland)]
+    public void Generated_islands_follow_the_map_rules_and_offer_building_land(IslandShape shape)
+    {
+        var grids = Enumerable.Range(0, 9).Select(_ => new LegacyMapGrid()).ToList();
+
+        IslandGenerator.Generate(grids, new IslandOptions(shape, 1, 1, 7));
+
+        int flatLand = 0, sea = 0;
+        for (var r = 2; r <= 249; r++)
+        {
+            for (var c = 2; c <= 249; c++)
+            {
+                var h = grids[0];
+                Assert.InRange(Math.Abs(h.GetValue(r, c) - h.GetValue(r - 1, c)), 0, 1);
+                Assert.InRange(Math.Abs(h.GetValue(r, c) - h.GetValue(r, c - 1)), 0, 1);
+                Assert.Equal(
+                    Terrain.ShapeFor(h.GetValue(r - 1, c - 1), h.GetValue(r - 1, c), h.GetValue(r, c - 1), h.GetValue(r, c)),
+                    grids[3].GetValue(r, c));
+                var ground = grids[1].GetValue(r, c);
+                sea += ground == 2 ? 1 : 0;
+                flatLand += ground < 2 && grids[3].GetValue(r, c) == Terrain.FlatShape ? 1 : 0;
+            }
+        }
+
+        Assert.True(flatLand > 1500, $"only {flatLand} flat land cells");
+        Assert.True(sea > 20000, $"only {sea} sea cells");
+    }
+}

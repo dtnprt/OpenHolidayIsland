@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+.vs/
+
+# Pakete aus publish.sh / publish.ps1
+dist/
+
+# Verworfene Logo-Variante
+docs/logo/logo-kurz-*

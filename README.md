@@ -1,0 +1,128 @@
+<p align="center"><img src="docs/logo/logo-lang-wortmarke-hell.svg" alt="OpenHolidayIsland" width="600"></p>
+
+# OpenHolidayIsland
+
+Neuimplementierung der Engine von **Holiday Island** (1996). OpenHolidayIsland liest die Originaldaten einer
+lokalen Installation (Grafik, Tabellen, Texte, Szenarien, Ton) und stellt die Oberfläche im Original-Look dar.
+
+## Voraussetzungen
+
+- Eine Kopie der Originaldaten (Ordner mit `DATA`, `GRAFIK`, `TEXTE`, `SZENARIO`, `SOUND`, `MUSIK`, …),
+  z. B. unter `data/cd`; eine Installation mit Erweiterung (Ordner `UPGRADE`, zwölf Szenarien) unter
+  `data/cd-ext` hat Vorrang
+- [.NET SDK 10](https://dotnet.microsoft.com/download) (zum Bauen; fertige Pakete brauchen kein .NET)
+
+SDL3 (Fenster, Eingabe, Ton) kommt über das NuGet-Paket `ppy.SDL3-CS` mit.
+
+## Starten
+
+```sh
+./run-linux.sh                       # Linux, Daten aus data/cd-ext bzw. data/cd
+./run-linux.sh --install=/pfad/zur/installation
+./run-linux.sh --scenario=SURFER     # direkt in ein Szenario
+```
+
+Windows:
+
+```powershell
+dotnet run -c Release --project src/OpenHolidayIsland.App -- --install=C:\Pfad\zur\Installation
+```
+
+| Option | Wirkung |
+|---|---|
+| `--install=PFAD` | Datenordner (sonst `OPENHOLIDAYISLAND_DATA`, `data/cd-ext` oder `data/cd`) |
+| `--scenario=NAME` | direkt in ein Szenario starten |
+| `--scale=N` | feste ganzzahlige Skalierung |
+| `--fullscreen`, `--window` | im Vollbild bzw. im Fenster starten |
+| `--nointro` | Vorspann überspringen |
+| `--screenshot=DATEI` | Fensterinhalt speichern und beenden |
+
+Spielstände und Einstellungen liegen unter `~/.local/share/OpenHolidayIsland/saves` bzw.
+`%APPDATA%\OpenHolidayIsland\saves`. Gibt es diesen Ordner noch nicht, werden die Spielstände der früheren
+Godot-Version beim ersten Start dorthin kopiert.
+
+## Pakete bauen
+
+```sh
+./publish.sh linux-x64 win-x64       # unter Windows: ./publish.ps1
+```
+
+Die Pakete unter `dist/` enthalten die .NET-Laufzeit und SDL3, aber keine Spieldaten. Diese gehören nach
+`data/cd-ext` bzw. `data/cd` neben das Programm oder werden mit `--install=PFAD` angegeben.
+
+## Bedienung
+
+| Eingabe | Wirkung |
+|---|---|
+| Linksklick | Knöpfe, Bauen, Information zu Feld oder Gebäude |
+| Rechtsklick | Werkzeug ablegen |
+| Rechte/mittlere Taste ziehen, Pfeile, WASD (Shift: schneller) | Karte verschieben |
+| Mausrad | Karte hoch/runter |
+| Shift + Mausrad, Mausrad kippen, Touchpad | Karte links/rechts |
+| Strg + Mausrad, `+` / `-`, Zwei-Finger-Zoom | Zoom (25 % bis 400 %) |
+| Option „Mausrad zoomt“ | Mausrad und Strg + Mausrad tauschen über der Karte die Rollen |
+| `0` | Zoom 100 % (Normalgröße) |
+| Leertaste | Pause |
+| 1 / 2 / 3 | Spielgeschwindigkeit |
+| F / M / G / B / O | Finanzen / Übersichtskarte / Gebäudeübersicht / Baumenü / Optionen |
+| R / X / I | Straße / Abreißen / Information |
+| F5 | Schnellspeichern |
+| F11, Alt+Enter | Vollbild ein/aus (bleibt gespeichert; auch in den Optionen der neuen Oberfläche) |
+| Optionen → „Währung“ | Holiday-Credits (Zeichen: H mit zwei Strichen, nur moderne Oberfläche) oder DM |
+| F12 (oder Optionen → „Debug …“) | Debug-Menü: alle Parameter ansehen und ändern (nur moderne Oberfläche) |
+| Esc | Fenster schließen / Werkzeug ablegen |
+
+## Auto-Save
+
+Das laufende Spiel wird zu jedem Monatsbeginn gesichert (`Autosave 1` ist der neueste von drei Ständen) und beim
+Beenden oder bei „Neues Spiel“ als `Autosave (Beenden)`. In den Optionen der neuen Oberfläche: monatlich,
+quartalsweise, jährlich oder aus; die Anzahl der Stände steht im Debug-Menü. Ein verlorenes Spiel überschreibt nichts.
+
+## Musik mit SoundFont
+
+Ohne weiteres spielt ein eingebauter, schlichter Synthesizer die MIDI-Titel. Besser klingt es mit einer
+General-MIDI-Bank im Format **SF2** (SFZ und SF3 gehen nicht). Die Datei in einen dieser Ordner legen:
+
+- `~/.local/share/OpenHolidayIsland/soundfonts/` (Windows: `%APPDATA%\OpenHolidayIsland\soundfonts\`)
+- `soundfonts/` neben dem Programm
+- Linux zusätzlich `/usr/share/soundfonts/`, `/usr/share/sounds/sf2/`
+
+Die erste gefundene Bank wird benutzt; in den Optionen der neuen Oberfläche lässt sich neben „Musik“ eine andere
+oder der interne Klang wählen. Empfohlen: [FluidR3](https://musical-artifacts.com/artifacts/1229) (151 MB, Spiegel
+<https://archive.org/details/fluidr3-gm-gs>; unter Arch auch das Paket `soundfont-fluid`), erprobt ebenso mit
+[GeneralUser GS](https://github.com/mrbumpy409/GeneralUser-GS) (31 MB). FluidR3 liegt im Repository unter
+`soundfonts/` (Lizenzangaben der Quellen uneinheitlich, vor einer Weitergabe prüfen); zum Benutzen in einen der
+Ordner oben kopieren. Das Abspielen übernimmt [MeltySynth](https://github.com/sinshu/meltysynth)
+(MIT-Lizenz).
+
+## Moderne und originale Oberfläche
+
+Vorgabe ist eine neue Oberfläche über der Originalkarte: Startmenü mit Inselvorschauen, schwebende
+Kennzahlen und Werkzeugdock, Baumenü mit Bildkarten, Gebäudekarte (Preis ändern, renovieren, abreißen),
+Finanzen mit Diagrammen, sortierbare Gebäudeliste, glatte Schrift und Milchglas-Fenster. Sie nutzt Grafik und
+Texte des Originals, ist aber **nicht im Original**.
+
+Nur in der neuen Oberfläche (Optionen): die Größe von Fenstern und Knöpfen (automatisch ein Faktor je
+900 Bildzeilen, sonst 100 % bis soviel wie in das Fenster passt; die Karte behält dabei ihre Größe) und die
+Darstellung der Filme, die bildschirmfüllend laufen (Gelände erklärt die neue Oberfläche am Mauszeiger,
+ohne Fenster): mit Zeilenraster („Zeilenfilm“), nur geglättet oder in
+groben Pixeln. `--scale=N` legt die Vergrößerung fest vor.
+
+Die originale Darstellung gibt es weiterhin: in den Optionen unter „Oberfläche“ auf „Original“ stellen.
+Zurück geht es dort unten in den Optionen oder auf dem Startbildschirm unten rechts.
+
+Die Schrift der neuen Oberfläche ist ein vorgerenderter Atlas aus Source Sans 3 (SIL Open Font License,
+`src/OpenHolidayIsland.Core/Ui/Modern/FONT-LICENSE.md`; erzeugt mit `tools/fontatlas/make_atlas.py`).
+
+## Entwicklung
+
+```sh
+dotnet test OpenHolidayIsland.Linux.slnf     # unter Windows auch: dotnet test OpenHolidayIsland.sln
+```
+
+Stand und offene Punkte: `CLAUDE.md`; Format- und Verhaltensbefunde: `ANALYSE.md`.
+
+Die Monatsabrechnung (Gäste, Inselqualität, Ruf, Preise, Kosten) und die Szenarioziele sind aus dem
+Originalcode rekonstruiert. Auch die Computergegner folgen dem Originalcode. Nicht alles ist Original oder vorhanden:
+Sabotage, Auktionen mit Mitbietern, Gebäudeanimationen, Brücken und Kartendrehung fehlen. Der Vorspann lässt sich mit einem Klick überspringen
+oder mit `--nointro` abschalten.

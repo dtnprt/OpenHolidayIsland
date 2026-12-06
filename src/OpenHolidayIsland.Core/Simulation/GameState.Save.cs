@@ -1,0 +1,268 @@
+using System.IO.Compression;
+using System.Text.Json;
+using OpenHolidayIsland.Core.World;
+
+namespace OpenHolidayIsland.Core.Simulation;
+
+/// <summary>Contents of an OpenHolidayIsland save file (gzip-compressed JSON; not the original format).</summary>
+public sealed class SaveData
+{
+    public const int CurrentVersion = 2;
+
+    public int Version { get; set; } = CurrentVersion;
+
+    public string Scenario { get; set; } = string.Empty;
+
+    public DateOnly Date { get; set; }
+
+    public long Money { get; set; }
+
+    public long Loan { get; set; }
+
+    public int Reputation { get; set; }
+
+    public int Guests { get; set; }
+
+    public int Advertising { get; set; }
+
+    public int Renovation { get; set; }
+
+    public bool Insured { get; set; }
+
+    public Difficulty Difficulty { get; set; }
+
+    public long MaxDebt { get; set; }
+
+    /// <summary>Reputation of all owners (version 2).</summary>
+    public int[]? Reputations { get; set; }
+
+    public int GreenQuality { get; set; } = 50;
+
+    public long LastMonthResult { get; set; }
+
+    public GoalStatus GoalStatus { get; set; }
+
+    public long[] CurrentYear { get; set; } = [];
+
+    public long[] LastYear { get; set; } = [];
+
+    public List<HistoryPoint> History { get; set; } = [];
+
+    public List<Construction> Constructions { get; set; } = [];
+
+    public List<SavedBuilding> Buildings { get; set; } = [];
+
+    public List<byte[]> Grids { get; set; } = [];
+
+    /// <summary>Location quality map (absent in older saves).</summary>
+    public byte[]? Location { get; set; }
+
+    public List<ScheduledEvent> Schedule { get; set; } = [];
+
+    public List<int> Unlocked { get; set; } = [];
+
+    /// <summary>Once-only buildings the player has built.</summary>
+    public List<int> Spent { get; set; } = [];
+
+    public List<int> Wonders { get; set; } = [];
+
+    public List<Contest> Contests { get; set; } = [];
+
+    public List<SabotageAct> Sabotage { get; set; } = [];
+
+    public bool Catastrophes { get; set; }
+
+    public int WorthCheers { get; set; }
+
+    /// <summary>The computer players (absent in older saves).</summary>
+    public List<Opponent>? Opponents { get; set; }
+
+    public long OpponentTurn { get; set; }
+
+    public int NextGuestCheer { get; set; }
+
+    public static SaveData Read(Stream source)
+    {
+        using var zip = new GZipStream(source, CompressionMode.Decompress, leaveOpen: true);
+        var data = JsonSerializer.Deserialize<SaveData>(zip) ?? throw new InvalidDataException("Empty save file.");
+        return data.Version is 1 or CurrentVersion
+            ? data
+            : throw new InvalidDataException($"Unsupported save version {data.Version}.");
+    }
+}
+
+/// <summary>
+/// A building in a save file. Version 1 stored the condition in percent and the price as shown on screen;
+/// version 2 stores the values of <see cref="PlacedBuilding"/>.
+/// </summary>
+public sealed record SavedBuilding(
+    int Row, int Col, int Condition, int Utilisation, double Price, long Income, long Cost)
+{
+    public int Wear { get; init; }
+
+    public long Charge { get; init; }
+
+    public int Stars { get; init; }
+
+    public int Satisfaction { get; init; }
+
+    public int PriceClass { get; init; }
+
+    public int Visitors { get; init; }
+
+    public int Demand { get; init; }
+}
+
+public sealed partial class GameState
+{
+    public void Save(Stream target)
+    {
+        var data = new SaveData
+        {
+            Scenario = _session.ScenarioPath,
+            Date = Date,
+            Money = Money,
+            Loan = Loan,
+            Reputation = Reputation,
+            Guests = Guests,
+            Advertising = AdvertisingLevel,
+            Renovation = RenovationLevel,
+            Insured = Insured,
+            Difficulty = Difficulty,
+            MaxDebt = MaxDebt,
+            Reputations = _reputation,
+            GreenQuality = _greenQuality,
+            LastMonthResult = _lastMonthResult,
+            GoalStatus = GoalStatus,
+            CurrentYear = CurrentYear.Values,
+            LastYear = LastYear.Values,
+            History = _history,
+            Constructions = _constructions,
+            Buildings = _buildings.Values
+                .Select(b => new SavedBuilding(b.Row, b.Col, b.Condition, b.Utilisation, b.Price, b.LastIncome, b.LastCost)
+                {
+                    Wear = b.Wear,
+                    Charge = b.Charge,
+                    Stars = b.CurrentStars,
+                    Satisfaction = b.Satisfaction,
+                    PriceClass = b.PriceClass,
+                    Visitors = b.Visitors,
+                    Demand = b.Demand,
+                })
+                .ToList(),
+            Grids = _session.RuntimeGrids.Select(g => g.Storage.ToArray()).ToList(),
+            Location = Location.Values.ToArray(),
+            Schedule = _schedule,
+            Unlocked = _unlocked,
+            Spent = _spent,
+            Wonders = _wonders,
+            Opponents = _opponents,
+            OpponentTurn = _opponentTurn,
+            WorthCheers = _worthCheers,
+            Contests = _contests,
+            Sabotage = _sabotage,
+            Catastrophes = CatastrophesEnabled,
+            NextGuestCheer = _nextGuestCheer,
+        };
+        using var zip = new GZipStream(target, CompressionLevel.Optimal, leaveOpen: true);
+        JsonSerializer.Serialize(zip, data);
+    }
+
+    /// <summary>Restores a saved game onto a freshly loaded session of <see cref="SaveData.Scenario"/>.</summary>
+    public static GameState Load(GameSession session, GameRules rules, SaveData data)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(data);
+        if (data.Grids.Count != session.RuntimeGrids.Count ||
+            data.Grids.Any(g => g.Length != LegacyMapGrid.StorageCellCount) ||
+            data.CurrentYear.Length != Ledger.Size || data.LastYear.Length != Ledger.Size)
+        {
+            throw new InvalidDataException("Save file does not match the map format.");
+        }
+
+        for (var i = 0; i < data.Grids.Count; i++)
+        {
+            session.RuntimeGrids[i].CopyFrom(data.Grids[i]);
+        }
+
+        if (data.Location is { Length: LocationMap.Size })
+        {
+            session.Location.CopyFrom(data.Location);
+        }
+
+        var state = new GameState(session, rules)
+        {
+            Date = data.Date,
+            Money = data.Money,
+            Loan = data.Loan,
+            Reputation = data.Reputation,
+            Guests = data.Guests,
+            Insured = data.Insured,
+            GoalStatus = data.GoalStatus,
+            CurrentYear = new Ledger { Values = data.CurrentYear },
+            LastYear = new Ledger { Values = data.LastYear },
+        };
+        state.SetAdvertising(data.Advertising);
+        state.SetRenovation(data.Renovation);
+        if (data.Opponents is { } opponents)
+        {
+            state._opponents.Clear();
+            state._opponents.AddRange(opponents);
+            state._opponentTurn = data.OpponentTurn;
+        }
+
+        if (data.Version > 1)
+        {
+            state.Difficulty = data.Difficulty;
+            state.MaxDebt = data.MaxDebt;
+            state._greenQuality = data.GreenQuality;
+            state._lastMonthResult = data.LastMonthResult;
+            if (data.Reputations is { Length: Players })
+            {
+                data.Reputations.CopyTo(state._reputation, 0);
+            }
+        }
+        state._history.Clear();
+        state._history.AddRange(data.History);
+        state._constructions.AddRange(data.Constructions);
+        state._schedule.Clear();
+        state._schedule.AddRange(data.Schedule);
+        state._unlocked.AddRange(data.Unlocked);
+        state._spent.AddRange(data.Spent);
+        state._wonders.AddRange(data.Wonders);
+        state._worthCheers = data.WorthCheers;
+        state._contests.AddRange(data.Contests);
+        state._sabotage.AddRange(data.Sabotage);
+        state.CatastrophesEnabled = data.Catastrophes;
+        state._nextGuestCheer = data.NextGuestCheer > 0 ? data.NextGuestCheer : state._nextGuestCheer;
+        foreach (var saved in data.Buildings)
+        {
+            if (state._buildings.TryGetValue((saved.Row, saved.Col), out var b))
+            {
+                b.Utilisation = saved.Utilisation;
+                b.LastIncome = saved.Income;
+                b.LastCost = saved.Cost;
+                if (data.Version > 1)
+                {
+                    b.Wear = saved.Wear;
+                    b.Charge = saved.Charge;
+                    b.CurrentStars = saved.Stars;
+                    b.Satisfaction = saved.Satisfaction;
+                    b.PriceClass = saved.PriceClass;
+                    b.Visitors = saved.Visitors;
+                    b.Demand = saved.Demand;
+                }
+                else
+                {
+                    b.Wear = saved.Condition * PlacedBuilding.MaxWear / 100;
+                    b.Charge = (long)Math.Round(b.Info.IsLodging
+                        ? saved.Price * 4 / b.CurrencyFactor
+                        : saved.Price * 10 * Math.Max(1, b.Info.Capacity) * 30 / 100);
+                    state.Appraise(b);
+                }
+            }
+        }
+
+        return state;
+    }
+}

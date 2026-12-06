@@ -1,0 +1,61 @@
+using System.Buffers.Binary;
+using OpenHolidayIsland.Core.Data;
+
+namespace OpenHolidayIsland.Core.Tests;
+
+public sealed class LegacyScenarioStateTests
+{
+    private const int AccountBlock = 0x19b;
+
+    // No islands, one house of type 18 at (10, 20), one other building of type 51 at (30, 40).
+    private static byte[] File(byte typeInGrid = 18)
+    {
+        var file = new byte[LegacyScenarioState.ListOffset + 8 + 0x2c + 0x1b + LegacyScenarioState.AccountsFromEnd];
+        var types = LegacyScenarioReader.RuntimeGridOffset + (2 * 251 * 251);
+        file[types + (10 * 251) + 20] = typeInGrid;
+        file[types + (30 * 251) + 40] = 51;
+
+        var p = LegacyScenarioState.ListOffset + 2;
+        p = Record(file, p, 1, 0x2c, 18, 55, 80, 10, 20, 126, 0x12, 440);
+        Record(file, p, 1, 0x1b, 51, 40, 100, 30, 40, 127, 0x16, 7200);
+
+        var accounts = file.AsSpan(file.Length - LegacyScenarioState.AccountsFromEnd);
+        accounts[AccountBlock + 1] = 7;
+        accounts[AccountBlock + 0x30] = 59;
+        BinaryPrimitives.WriteInt32LittleEndian(accounts[(AccountBlock + 0x90 + 4)..], 91_800);
+        BinaryPrimitives.WriteInt32LittleEndian(accounts[(AccountBlock + 0xb0 + 4)..], 50_000);
+        return file;
+    }
+
+    private static int Record(byte[] file, int at, int count, int size, byte type, byte stars, byte connection, int row, int col, byte condition, int chargeOffset, int charge)
+    {
+        BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(at), (ushort)count);
+        var record = file.AsSpan(at + 2, size);
+        record[0] = type;
+        record[1] = stars;
+        record[2] = connection;
+        BinaryPrimitives.WriteUInt16LittleEndian(record[3..], (ushort)row);
+        BinaryPrimitives.WriteUInt16LittleEndian(record[5..], (ushort)col);
+        record[7] = condition;
+        BinaryPrimitives.WriteInt32LittleEndian(record[chargeOffset..], charge);
+        return at + 2 + size;
+    }
+
+    [Fact]
+    public void Buildings_and_owners_are_read_at_the_original_offsets()
+    {
+        var state = LegacyScenarioState.TryRead(File())!;
+
+        Assert.Equal(new LegacyBuildingState(18, 55, 80, 10, 20, 126, 440), state.Buildings[0]);
+        Assert.Equal(new LegacyBuildingState(51, 40, 100, 30, 40, 127, 7200), state.Buildings[1]);
+        Assert.Equal(59, state.OwnerStates[0].Reputation);
+        Assert.Equal(new LegacyOwnerState(7, 0, 91_800, 50_000), state.OwnerStates[1]);
+    }
+
+    [Fact]
+    public void Files_whose_records_do_not_match_the_map_are_ignored()
+    {
+        Assert.Null(LegacyScenarioState.TryRead(File(typeInGrid: 19)));
+        Assert.Null(LegacyScenarioState.TryRead(new byte[100]));
+    }
+}

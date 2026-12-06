@@ -1,0 +1,303 @@
+<Window x:Class="OpenHolidayIsland.AssetViewer.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Holiday Island — Asset Viewer"
+        Width="1440"
+        Height="940"
+        MinWidth="1000"
+        MinHeight="700"
+        Background="{StaticResource PaperBrush}"
+        Foreground="{StaticResource InkBrush}"
+        FontFamily="Segoe UI">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="64" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="32" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
+            <DockPanel Margin="30,0">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Width="34" Height="34" CornerRadius="17" Background="{StaticResource GreenBrush}">
+                    <TextBlock Text="OH" Foreground="{StaticResource InkBrush}" FontFamily="Georgia" FontSize="14"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="OPENHOLIDAYISLAND" FontSize="11" FontWeight="Bold" />
+                        <TextBlock Text="ASSET EXPLORER" Margin="0,3,0,0" FontSize="8"
+                                   Foreground="{StaticResource MutedBrush}" />
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="SpriteBitmapExportButton" Content="Sprites exportieren"
+                            Margin="0,0,8,0" IsEnabled="False" Click="ExportSprites_Click" />
+                    <Button x:Name="JsonExportButton" Content="JSON Export" Margin="0,0,8,0"
+                            IsEnabled="False" Click="ExportJson_Click" />
+                    <Button x:Name="CsvExportButton" Content="CSV Export" IsEnabled="False"
+                            Click="ExportCsv_Click" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Row="1" Margin="34,22,34,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="HOLIDAY ISLAND · SPIELDATEN" FontSize="9" FontWeight="Bold"
+                           Foreground="{StaticResource MutedBrush}" />
+                <TextBlock Text="Asset Viewer" FontFamily="Georgia" FontSize="34" Margin="0,6,0,2" />
+                <TextBlock Text="Gebäude, Rohdaten und Grafikatlanten aus deiner lokalen Installation."
+                           FontSize="12" Foreground="{StaticResource MutedBrush}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Margin="20,0,0,4">
+                <TextBlock x:Name="AssetCountText" Text="—" FontFamily="Georgia" FontSize="26"
+                           HorizontalAlignment="Right" Foreground="{StaticResource AccentBrush}" />
+                <TextBlock Text="Gebäude-Assets" FontSize="10" Foreground="{StaticResource MutedBrush}" />
+            </StackPanel>
+        </Grid>
+
+        <Border Grid.Row="2" Margin="34,0,34,0" BorderBrush="{StaticResource LineBrush}"
+                BorderThickness="1" CornerRadius="6" Background="{StaticResource PanelBrush}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="300" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,1,0"
+                Background="{StaticResource PanelBrush}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <StackPanel Grid.Row="0" Margin="18,18,18,12">
+                            <TextBlock Text="BIBLIOTHEK" FontSize="9" FontWeight="Bold"
+                                       Foreground="{StaticResource MutedBrush}" />
+                            <TextBlock Text="Gebäude" FontFamily="Georgia" FontSize="21" Margin="0,4,0,0" />
+                        </StackPanel>
+                        <TextBox x:Name="SearchBox" Grid.Row="1" Margin="12,0,12,10"
+                                 ToolTip="Assets nach Name oder Index durchsuchen"
+                                 TextChanged="SearchBox_TextChanged" />
+                        <ListBox x:Name="AssetsList" Grid.Row="2" Margin="7,0,7,8"
+                                 BorderThickness="0" SelectionChanged="AssetsList_SelectionChanged"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="3,4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Index, StringFormat={}{0:000}}"
+                                                   Margin="10,0,0,0" FontFamily="Georgia" FontSize="10"
+                                                   Foreground="{StaticResource MutedBrush}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <Border Grid.Row="3" Padding="14,10" BorderBrush="{StaticResource LineBrush}"
+                                BorderThickness="0,1,0,0">
+                            <TextBlock x:Name="LibraryStatusText" Text="Keine Installation geladen"
+                                       FontSize="10" Foreground="{StaticResource MutedBrush}"
+                                       TextTrimming="CharacterEllipsis" />
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <Grid Grid.Column="1">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Border Grid.Row="0" Background="{StaticResource PanelRaisedBrush}" Padding="18,14"
+                            BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="INSTALLATION VERBINDEN" FontSize="9" FontWeight="Bold"
+                                           Foreground="{StaticResource MutedBrush}" />
+                                <TextBlock Text="Ordner mit CD/DATA oder DATA auswählen." Margin="0,4,0,0"
+                                           FontSize="10" Foreground="{StaticResource MutedBrush}" />
+                            </StackPanel>
+                            <TextBox x:Name="InstallPathBox" Grid.Column="1" Width="310" Margin="12,0,8,0" />
+                            <Button Grid.Column="2" Content="Durchsuchen…" Margin="0,0,8,0"
+                                    Background="{StaticResource GreenBrush}" Click="Browse_Click" />
+                            <Button Grid.Column="3" Content="Assets laden" Click="Load_Click" />
+                        </Grid>
+                    </Border>
+
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="24,22,24,28">
+                            <TextBlock x:Name="AssetTitleText" Text="Entdecke die Bausteine der Insel."
+                                       FontFamily="Georgia" FontSize="25" />
+                            <TextBlock x:Name="AssetSubtitleText" Text="Lade deine lokale Installation, um die Daten zu erkunden."
+                                       Margin="0,7,0,18" FontSize="11" Foreground="{StaticResource MutedBrush}" />
+
+                            <Border Margin="0,0,0,22" Padding="14" Background="{StaticResource CardBrush}"
+                                    BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="5">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="275" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="14" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="SPRITE · HAUSPOS-AUSSCHNITT" FontSize="9" FontWeight="Bold"
+                                               Foreground="{StaticResource MutedBrush}" />
+                                    <TextBlock Grid.Column="2" Text="BAUFLÄCHE · HAUSNR-GITTER"
+                                               FontSize="9" FontWeight="Bold"
+                                               Foreground="{StaticResource MutedBrush}" />
+                                    <Border Grid.Row="1" Background="#101512" CornerRadius="3">
+                                        <Image x:Name="SpritePreviewImage" Stretch="Uniform"
+                                               RenderOptions.BitmapScalingMode="NearestNeighbor"
+                                               SnapsToDevicePixels="True" />
+                                    </Border>
+                                    <Border Grid.Row="1" Grid.Column="2" Background="#101512" CornerRadius="3">
+                                        <Viewbox Stretch="Uniform" Margin="12">
+                                            <Canvas x:Name="FootprintCanvas" />
+                                        </Viewbox>
+                                    </Border>
+                                    <TextBlock x:Name="SpriteStatusText" Grid.Row="2"
+                                               Text="Wähle ein Gebäude mit HAUSPOS-Referenz."
+                                               Margin="0,8,0,12" FontSize="10" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="FootprintStatusText" Grid.Row="2" Grid.Column="2"
+                                               Text="Keine Bauflächen-Daten vorhanden."
+                                               Margin="0,8,0,12" FontSize="10" TextWrapping="Wrap" />
+                                </Grid>
+                            </Border>
+
+                            <TextBlock Text="GEBÄUDEWERTE" FontSize="9" FontWeight="Bold"
+                                       Foreground="{StaticResource MutedBrush}" Margin="0,0,0,10" />
+                            <ItemsControl x:Name="BuildingValues">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="5" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Margin="0,0,8,8" Padding="11,10"
+                                                    Background="{StaticResource PanelRaisedBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                                                CornerRadius="4">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Label}" FontSize="9"
+                                                           Foreground="{StaticResource MutedBrush}" />
+                                                <TextBlock Text="{Binding Value}" FontFamily="Georgia"
+                                                           FontSize="17" Margin="0,6,0,0" />
+                                                <TextBlock Text="{Binding Description}" FontSize="9"
+                                                           Foreground="{StaticResource AccentBrush}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <Grid Margin="0,12,0,20">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <GroupBox Header="HAUSNR · Objekt-Referenz" Padding="10">
+                                    <StackPanel>
+                                        <TextBlock x:Name="HausnrSummaryText" FontSize="10" Margin="0,0,0,8"
+                                                   Foreground="{StaticResource MutedBrush}" />
+                                        <ItemsControl x:Name="HouseNumberValues">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Margin="0,0,5,5" Padding="5,4" Background="{StaticResource ChipBrush}">
+                                                        <TextBlock Text="{Binding}" FontFamily="Consolas" FontSize="9" />
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </GroupBox>
+                                <GroupBox Grid.Column="2" Header="HAUSPOS · rohe Positionstabelle" Padding="10">
+                                    <StackPanel>
+                                        <TextBlock x:Name="HausposSummaryText" FontSize="10" Margin="0,0,0,8"
+                                                   Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" />
+                                        <ItemsControl x:Name="HousePositionValues">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Margin="0,0,5,5" Padding="5,4" Background="{StaticResource ChipBrush}">
+                                                        <TextBlock Text="{Binding}" FontFamily="Consolas" FontSize="9" />
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </GroupBox>
+                            </Grid>
+
+                            <DockPanel Margin="0,0,0,10">
+                                <TextBlock Text="GEBÄUDE-ATLANTEN" FontSize="9" FontWeight="Bold"
+                                           Foreground="{StaticResource MutedBrush}" />
+                                <TextBlock x:Name="AtlasCountText" DockPanel.Dock="Right" FontSize="9"
+                                           Foreground="{StaticResource MutedBrush}" />
+                            </DockPanel>
+                            <ItemsControl x:Name="AtlasesList">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="2" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Margin="0,0,10,10" Padding="9" Background="{StaticResource CardBrush}"
+                                                BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                                                CornerRadius="4">
+                                            <StackPanel>
+                                                <DockPanel Margin="0,0,0,8">
+                                                    <TextBlock Text="{Binding Name}" FontSize="10" FontWeight="SemiBold" />
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Dimensions}"
+                                                               FontSize="9" Foreground="{StaticResource MutedBrush}" />
+                                                </DockPanel>
+                                                <Border Height="210" Background="#151C18">
+                                                    <Image Source="{Binding Image}" Stretch="Uniform"
+                                                           RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                                                </Border>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Grid>
+        </Border>
+
+        <DockPanel Grid.Row="3" Margin="34,0" LastChildFill="True">
+            <TextBlock Text="OPENHOLIDAYISLAND" FontSize="9" FontWeight="Bold" Foreground="{StaticResource MutedBrush}"
+                       VerticalAlignment="Center" />
+            <TextBlock DockPanel.Dock="Right" Text="Originaldaten bleiben lokal auf deinem Rechner."
+                       FontSize="9" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
+        </DockPanel>
+    </Grid>
+</Window>

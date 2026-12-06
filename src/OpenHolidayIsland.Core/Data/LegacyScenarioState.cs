@@ -1,0 +1,188 @@
+using System.Buffers.Binary;
+
+namespace OpenHolidayIsland.Core.Data;
+
+/// <summary>
+/// Record of a finished building: houses and hotels (0x2C bytes) and all other buildings (0x1B bytes).
+/// <paramref name="Charge"/> is the monthly rent per guest or the monthly turnover, in currency units.
+/// </summary>
+public sealed record LegacyBuildingState(int Type, int Stars, int Connection, int Row, int Col, int Condition, long Charge);
+
+/// <summary>One of the eight owners; 1 is the player.</summary>
+public sealed record LegacyOwnerState(int Advertising, int Reputation, long Money, long Loan);
+
+/// <summary>
+/// The parts of a <c>.HIS</c> or <c>.MAP</c> file behind the grids that the game starts from: the building lists
+/// and the accounts of the owners. The offsets follow the original's load order (see ANALYSE.md).
+/// </summary>
+public sealed class LegacyScenarioState
+{
+    /// <summary>File offset of the island list; everything before it has a fixed size.</summary>
+    public const int ListOffset = 0x9fad5;
+
+    /// <summary>The account block starts this many bytes before the end of the file.</summary>
+    public const int AccountsFromEnd = 1174;
+
+    public const int Owners = 8;
+
+    /// <summary>Categories of the build menu and entries per category.</summary>
+    public const int MenuCategories = 12;
+
+    public const int MenuRows = 20;
+
+    private const int ConstructionSize = 0xd;
+    private const int MenuAfterLists = 76916; // the same in all 13 shipped files
+    private const int Views = 4;
+    private const int IslandSize = 0x364;
+    private const int LodgingSize = 0x2c;
+    private const int OtherSize = 0x1b;
+    private const int LodgingChargeOffset = 0x12;
+    private const int OtherChargeOffset = 0x16;
+    private const int TypeGridOffset = LegacyScenarioReader.RuntimeGridOffset + (2 * GridSide * GridSide);
+    private const int GridSide = 251;
+
+    // Inside the account block: 0x19B bytes of economy data, then the 0x88 byte owner block, 8 further bytes
+    // and the arrays of money and loans.
+    private const int OwnerBlockOffset = 0x19b;
+    private const int ReputationOffset = OwnerBlockOffset + 0x30;
+    private const int MoneyOffset = OwnerBlockOffset + 0x90;
+    private const int LoanOffset = MoneyOffset + 0x20;
+
+    private LegacyScenarioState(
+        IReadOnlyList<LegacyBuildingState> buildings,
+        IReadOnlyList<LegacyOwnerState> owners,
+        IReadOnlyList<IReadOnlyList<IReadOnlyList<int>>>? menu)
+    {
+        Buildings = buildings;
+        OwnerStates = owners;
+        BuildMenu = menu;
+    }
+
+    /// <summary>
+    /// The build menu the file starts with: per category the rows of four views of one building type (-1: none).
+    /// Null if the file holds none.
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<IReadOnlyList<int>>>? BuildMenu { get; }
+
+    public IReadOnlyList<LegacyBuildingState> Buildings { get; }
+
+    /// <summary>Index 0 is the player.</summary>
+    public IReadOnlyList<LegacyOwnerState> OwnerStates { get; }
+
+    /// <summary>Null when the file does not have the original's layout (every record must match the type grid).</summary>
+    public static LegacyScenarioState? TryRead(ReadOnlySpan<byte> file)
+    {
+        if (file.Length < ListOffset + AccountsFromEnd)
+        {
+            return null;
+        }
+
+        var accounts = file.Length - AccountsFromEnd;
+        var position = ListOffset;
+        if (!TrySkip(file, ref position, IslandSize, accounts))
+        {
+            return null;
+        }
+
+        var buildings = new List<LegacyBuildingState>();
+        if (!TryReadBuildings(file, ref position, LodgingSize, LodgingChargeOffset, accounts, buildings)
+            || !TryReadBuildings(file, ref position, OtherSize, OtherChargeOffset, accounts, buildings))
+        {
+            return null;
+        }
+
+        var block = file[accounts..];
+        var owners = new LegacyOwnerState[Owners];
+        for (var i = 0; i < Owners; i++)
+        {
+            owners[i] = new LegacyOwnerState(
+                block[OwnerBlockOffset + i],
+                block[ReputationOffset + i],
+                BinaryPrimitives.ReadInt32LittleEndian(block[(MoneyOffset + (4 * i))..]),
+                BinaryPrimitives.ReadInt32LittleEndian(block[(LoanOffset + (4 * i))..]));
+        }
+
+        return owners.Any(o => o.Advertising > 7 || o.Reputation > 100)
+            ? null
+            : new LegacyScenarioState(buildings, owners, TryReadMenu(file[..accounts], position));
+    }
+
+    // Behind the building lists follows the list of construction sites and, a fixed distance after it, the
+    // build menu: a byte per category with the number of rows, then 12 x 20 rows of four 16-bit types.
+    private static List<IReadOnlyList<IReadOnlyList<int>>>? TryReadMenu(ReadOnlySpan<byte> file, int position)
+    {
+        if (!TrySkip(file, ref position, ConstructionSize, file.Length)
+            || position + MenuAfterLists + MenuCategories + (MenuCategories * MenuRows * Views * 2) > file.Length)
+        {
+            return null;
+        }
+
+        var counts = file.Slice(position + MenuAfterLists, MenuCategories);
+        var rows = file[(position + MenuAfterLists + MenuCategories)..];
+        var menu = new List<IReadOnlyList<IReadOnlyList<int>>>(MenuCategories);
+        for (var category = 0; category < MenuCategories; category++)
+        {
+            if (counts[category] > MenuRows)
+            {
+                return null;
+            }
+
+            var entries = new List<IReadOnlyList<int>>(counts[category]);
+            for (var row = 0; row < counts[category]; row++)
+            {
+                var offset = ((category * MenuRows) + row) * Views * 2;
+                var views = new int[Views];
+                for (var view = 0; view < Views; view++)
+                {
+                    views[view] = BinaryPrimitives.ReadInt16LittleEndian(rows[(offset + (view * 2))..]);
+                }
+
+                if (views[0] is < 0 or > byte.MaxValue)
+                {
+                    return null;
+                }
+
+                entries.Add(views);
+            }
+
+            menu.Add(entries);
+        }
+
+        return menu.Any(c => c.Count > 0) ? menu : null;
+    }
+
+    private static bool TrySkip(ReadOnlySpan<byte> file, ref int position, int size, int end)
+    {
+        var count = BinaryPrimitives.ReadUInt16LittleEndian(file[position..]);
+        position += 2 + (count * size);
+        return position + 2 <= end;
+    }
+
+    private static bool TryReadBuildings(
+        ReadOnlySpan<byte> file, ref int position, int size, int chargeOffset, int end, List<LegacyBuildingState> result)
+    {
+        var count = BinaryPrimitives.ReadUInt16LittleEndian(file[position..]);
+        position += 2;
+        if (position + (count * size) + 2 > end)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < count; i++, position += size)
+        {
+            var record = file.Slice(position, size);
+            int row = BinaryPrimitives.ReadUInt16LittleEndian(record[3..]);
+            int col = BinaryPrimitives.ReadUInt16LittleEndian(record[5..]);
+            if (row >= GridSide || col >= GridSide || file[TypeGridOffset + (row * GridSide) + col] != record[0])
+            {
+                return false;
+            }
+
+            result.Add(new LegacyBuildingState(
+                record[0], record[1], record[2], row, col, record[7],
+                BinaryPrimitives.ReadUInt32LittleEndian(record[chargeOffset..])));
+        }
+
+        return true;
+    }
+}

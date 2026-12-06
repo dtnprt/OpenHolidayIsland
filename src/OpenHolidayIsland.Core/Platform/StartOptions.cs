@@ -1,0 +1,32 @@
+using System.Globalization;
+
+namespace OpenHolidayIsland.Core.Platform;
+
+/// <summary>
+/// Command line of the game: --install=PATH, --scenario=NAME, --scale=N, --fullscreen, --window, --nointro,
+/// --screenshot=FILE.
+/// </summary>
+public sealed record StartOptions(string? Install, string? Scenario, int? Scale, bool NoIntro, string? Screenshot, bool? Fullscreen = null)
+{
+    public const string Usage =
+        "OpenHolidayIsland [--install=PFAD] [--scenario=NAME] [--scale=N] [--fullscreen|--window] [--nointro] " +
+        "[--screenshot=DATEI.png]";
+
+    public static StartOptions Parse(IReadOnlyList<string> arguments)
+    {
+        ArgumentNullException.ThrowIfNull(arguments);
+        string? Value(string name)
+        {
+            var prefix = $"--{name}=";
+            return arguments.FirstOrDefault(a => a.StartsWith(prefix, StringComparison.Ordinal))?[prefix.Length..];
+        }
+
+        return new StartOptions(
+            Value("install"),
+            Value("scenario"),
+            int.TryParse(Value("scale"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var scale) ? scale : null,
+            arguments.Contains("--nointro"),
+            Value("screenshot"),
+            arguments.Contains("--fullscreen") ? true : arguments.Contains("--window") ? false : null);
+    }
+}

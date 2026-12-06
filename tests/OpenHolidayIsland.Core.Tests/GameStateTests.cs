@@ -1,0 +1,565 @@
+using System.Text;
+using OpenHolidayIsland.Core.Data;
+using OpenHolidayIsland.Core.Graphics;
+using OpenHolidayIsland.Core.Simulation;
+using OpenHolidayIsland.Core.World;
+
+namespace OpenHolidayIsland.Core.Tests;
+
+public sealed class GameStateTests : IDisposable
+{
+    private readonly string _root;
+    private readonly GameSession _session;
+    private readonly GameState _state;
+
+    public GameStateTests()
+    {
+        _root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var data = Path.Combine(_root, "DATA");
+        Directory.CreateDirectory(data);
+        Directory.CreateDirectory(Path.Combine(_root, "SZENARIO"));
+        void Write(string name, string text) =>
+            File.WriteAllText(Path.Combine(data, name), text, LegacyTextEncodings.Windows1252);
+
+        // HAUSNR: variations, rotated partner, first sprite, rows, cols, cells, pieces, atlas.
+        // Types 0 (tent) and 1 (hotel 2x2); 88..91 are the four orientations of a 2x1 / 1x2 harbour.
+        static (int Rows, int Cols) Shape(int type) => type switch
+        {
+            1 => (2, 2),
+            88 or 90 => (2, 1),
+            89 or 91 => (1, 2),
+            _ => (1, 1),
+        };
+
+        var hausNr = new StringBuilder();
+        var hausData = new StringBuilder();
+        var hausPrei = new StringBuilder();
+        for (var type = 0; type < 108; type++)
+        {
+            var (rows, cols) = Shape(type);
+            hausNr.Append($"{1,5}{0,5}{0,5}{rows,5}{cols,5}{rows * cols,5}{rows * cols,5}{1,5}  {type}:T{type}\r\n");
+            // HAUSDATA: build days, amount, unit, capacity, stars, kind, ... location effect. 50 is a pier,
+            // 51 a kiosk, 52 a good house.
+            hausData.Append(type switch
+            {
+                1 => "    2     2     1   100     1     1     0     2     0   100 Hotel\r\n",
+                50 => "    0     0     1   100    50    10     0     2     0   100 Pier\r\n",
+                51 => "    0     0     1   150    50     2     0     2     0   100 Kiosk\r\n",
+                52 => "    0     0     1    20    50     0     0     2     0   100 Haus\r\n",
+                _ => "    0     0     1    10     1     0     0     2     0   100 Zelt\r\n",
+            });
+            hausPrei.Append(type switch
+            {
+                1 => "     50000      1000       100 Hotel\r\n",
+                51 => "      1500       800      1700 Kiosk\r\n",
+                52 => "      1000        10       100 Haus\r\n",
+                _ => "       100        10        5 Zelt\r\n",
+            });
+        }
+
+        Write("HAUSNR.DAT", hausNr.ToString());
+        Write("HAUSPOS.DAT", string.Concat(Enumerable.Repeat(
+            "   32   62   62    0    0    0    0    0    1    1    0    0  X\r\n", 5)));
+        Write("HAUSDATA.DAT", hausData.ToString());
+        Write("HAUSPREI.DAT", hausPrei.ToString());
+        Write("BAUMENU.DAT", "Häuser:\r\n     0    -1    -1    -1\r\nHotels:\r\n     1    -1    -1    -1\r\n");
+        foreach (var empty in new[] { "GROUNPOS.DAT", "GROUNDNR.DAT", "STRASPOS.DAT", "FLUSSPOS.DAT" })
+        {
+            Write(empty, "");
+        }
+
+        File.WriteAllBytes(Path.Combine(_root, "SZENARIO", "T.HIS"), CreateFlatSandScenario());
+        _session = GameSession.Start(_root, "SZENARIO/T.HIS");
+        var tables = GraphicsTables.Load(_session.Installation);
+        _state = new GameState(_session, GameRules.Load(_session.Installation, tables, _session.BuildingCatalog));
+    }
+
+    public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    [Fact]
+    public void Rules_combine_footprint_prices_and_menu()
+    {
+        var hotel = _state.Rules.Get(1)!;
+        Assert.Equal((2, 2, 4), (hotel.Rows, hotel.Cols, hotel.Pieces));
+        Assert.Equal(500000, hotel.Price); // raw 50 000 times the currency factor
+        Assert.Equal(2, hotel.BuildDays);
+        Assert.True(hotel.IsLodging);
+        Assert.Equal(["Häuser", "Hotels"], _state.Rules.Menu.Select(m => m.Name));
+    }
+
+    [Fact]
+    public void Building_goes_through_construction_and_places_pieces()
+    {
+        Assert.Equal(BuildResult.Ok, _state.Build(1, 10, 20));
+        Assert.Equal(GameState.StartingMoney - 500000, _state.Money);
+        Assert.Equal(GameRules.ConstructionSiteType, _session.RuntimeGrids[2].GetValue(11, 21));
+        Assert.Equal(BuildResult.Occupied, _state.CanBuild(0, 11, 21));
+
+        _state.AdvanceDay();
+        _state.AdvanceDay();
+
+        Assert.Empty(_state.Constructions);
+        Assert.Equal(1, _session.RuntimeGrids[2].GetValue(10, 20));
+        Assert.Equal(0, _session.RuntimeGrids[4].GetValue(10, 20));
+        Assert.Equal(1, _session.RuntimeGrids[4].GetValue(11, 20));
+        Assert.Equal(2, _session.RuntimeGrids[4].GetValue(10, 21));
+        Assert.Equal(3, _session.RuntimeGrids[4].GetValue(11, 21));
+        Assert.Equal(1, _state.CountBuildings()[1]);
+    }
+
+    [Fact]
+    public void Demolish_clears_the_whole_footprint_from_any_cell()
+    {
+        _state.Build(1, 10, 20);
+        _state.AdvanceDay();
+        _state.AdvanceDay();
+
+        Assert.True(_state.Demolish(11, 21));
+
+        for (var r = 10; r <= 11; r++)
+        {
+            for (var c = 20; c <= 21; c++)
+            {
+                Assert.Equal(0xff, _session.RuntimeGrids[2].GetValue(r, c));
+            }
+        }
+    }
+
+    [Fact]
+    public void Build_rejects_water_slopes_map_edge_and_missing_money()
+    {
+        _session.RuntimeGrids[1].SetValue(30, 30, 2);
+        _session.RuntimeGrids[3].SetValue(40, 40, 0);
+
+        Assert.Equal(BuildResult.BadGround, _state.CanBuild(0, 30, 30));
+        Assert.Equal(BuildResult.NotFlat, _state.CanBuild(0, 40, 40));
+        Assert.Equal(BuildResult.OutOfMap, _state.CanBuild(1, 249, 249));
+        for (var i = 0; i < 200; i++)
+        {
+            _state.Build(1, 2 + ((i / 60) * 2), 2 + ((i % 60) * 2));
+        }
+
+        Assert.Equal(BuildResult.NotEnoughMoney, _state.CanBuild(1, 200, 200));
+    }
+
+    [Fact]
+    public void Interest_and_living_costs_are_booked_on_the_first()
+    {
+        _state.AdvanceDay();
+
+        Assert.Equal(new DateOnly(1996, 1, 1), _state.Date);
+        Assert.Equal(9_948_010, _state.Money); // as seen in the original after the first month
+        Assert.Equal(-49_990, _state.CurrentYear[LedgerItem.Interest]);
+        Assert.Equal(-2_000, _state.CurrentYear[LedgerItem.Misc]);
+    }
+
+    [Fact]
+    public void Buildings_settle_on_the_sixteenth()
+    {
+        _state.Build(0, 50, 50); // instant, no construction time
+        while (_state.Date.Day != 16)
+        {
+            _state.AdvanceDay();
+        }
+
+        Assert.NotNull(_state.LastReport);
+        Assert.Equal(100, _state.LastReport!.Costs);
+        var building = Assert.Single(_state.EnumerateBuildings());
+        Assert.Equal(building.LastIncome - 100, building.MonthlyProfit);
+    }
+
+    [Fact]
+    public void Guests_only_reach_an_island_through_its_harbours()
+    {
+        _state.Build(52, 50, 50);
+        AdvanceTo(16);
+        Assert.Equal(0, _state.Guests);
+
+        _state.Build(50, 60, 60);
+        AdvanceTo(1);
+        AdvanceTo(16);
+
+        var house = _state.BuildingAt(50, 50)!;
+        Assert.InRange(_state.Guests, 1, 20);
+        Assert.Equal(_state.Guests, house.Visitors);
+        Assert.Equal(house.Visitors * 100 / 20, house.Utilisation);
+        Assert.Equal(house.Visitors * 100L * 10, house.LastIncome); // guests times monthly rent
+    }
+
+    [Fact]
+    public void Guests_do_not_cross_the_water_to_another_island()
+    {
+        for (var c = 1; c <= 249; c++)
+        {
+            _session.RuntimeGrids[0].SetValue(100, c, 0);
+        }
+
+        _state.Build(52, 50, 50);
+        _state.Build(50, 150, 150);
+        AdvanceTo(16);
+
+        Assert.Equal(0, _state.Guests);
+    }
+
+    [Fact]
+    public void Shops_earn_their_turnover_in_proportion_to_their_utilisation()
+    {
+        _state.Build(52, 50, 50);
+        _state.Build(50, 60, 60);
+        _state.Build(51, 52, 52);
+        var kiosk = _state.BuildingAt(52, 52)!;
+        Assert.Equal(3.7, kiosk.Price); // 17 000 DM turnover for 150 customers a month
+
+        AdvanceTo(16);
+
+        Assert.InRange(kiosk.Utilisation, 1, 100);
+        Assert.Equal(((kiosk.Utilisation * 1700L) + 50) / 100 * 10, kiosk.LastIncome);
+        Assert.Equal(8_000, kiosk.LastCost);
+        Assert.Equal(kiosk.LastIncome, _state.CurrentYear[LedgerItem.IncomeGastronomy]);
+    }
+
+    [Fact]
+    public void Prices_move_in_the_steps_of_the_original()
+    {
+        _state.Build(52, 50, 50);
+        var house = _state.BuildingAt(50, 50)!;
+
+        _state.AdjustPrice(house, 1);
+        Assert.Equal(108, house.Charge);
+        _state.AdjustPrice(house, -2);
+        Assert.Equal(92, house.Charge);
+        _state.AdjustPrice(house, 100);
+        Assert.Equal(1600, house.Charge);
+    }
+
+    [Fact]
+    public void Advertising_costs_by_level_and_bed()
+    {
+        _state.Build(52, 50, 50);
+        _state.SetAdvertising(3);
+
+        Assert.Equal(3 * 20 * 50, _state.AdvertisingCost);
+    }
+
+    [Fact]
+    public void Yearly_renovation_restores_the_condition_for_a_fee()
+    {
+        _state.Build(52, 50, 50);
+        var house = _state.BuildingAt(50, 50)!;
+        _state.SetRenovation(1);
+        while (_state.Date < new DateOnly(1996, 12, 31))
+        {
+            _state.AdvanceDay();
+        }
+
+        house.Wear = 27;
+        var fee = _state.RenovationCost(house);
+        Assert.Equal(100 * 5 * 1000 / 1000 * 10, fee);
+        var limit = _state.MaxDebt;
+
+        _state.AdvanceDay();
+
+        Assert.Equal(PlacedBuilding.MaxWear, house.Wear);
+        Assert.Equal(-fee - 2_000, _state.CurrentYear[LedgerItem.Misc]);
+        Assert.Equal(limit + 1_000_000, _state.MaxDebt);
+    }
+
+    [Theory]
+    [InlineData(Difficulty.Easy, 10_000_000, 20_000_000)]
+    [InlineData(Difficulty.Medium, 5_000_000, 10_000_000)]
+    [InlineData(Difficulty.Hard, 2_500_000, 5_000_000)]
+    public void Difficulty_sets_cash_loan_and_credit_limit(Difficulty difficulty, long cash, long limit)
+    {
+        var state = new GameState(_session, _state.Rules, difficulty: difficulty);
+
+        Assert.Equal((cash, cash, limit), (state.Money, state.Loan, state.MaxDebt));
+    }
+
+    [Fact]
+    public void Money_goal_is_checked_in_january_and_lost_after_its_years()
+    {
+        var rich = new GameState(_session, _state.Rules, goal: new ScenarioGoal(GoalKind.Money, "t", "", -1_000_000, 2017));
+        rich.AdvanceDay();
+        Assert.Equal(GoalStatus.Won, rich.GoalStatus);
+
+        var late = new GameState(_session, _state.Rules, goal: new ScenarioGoal(GoalKind.Money, "t", "", long.MaxValue, 1998));
+        while (late.Date < new DateOnly(1997, 12, 31))
+        {
+            late.AdvanceDay();
+        }
+
+        Assert.Equal(GoalStatus.Open, late.GoalStatus);
+        late.AdvanceDay();
+        Assert.Equal(GoalStatus.Lost, late.GoalStatus);
+    }
+
+    [Fact]
+    public void Surviving_until_the_last_year_wins()
+    {
+        var state = new GameState(_session, _state.Rules, goal: new ScenarioGoal(GoalKind.Survive, "t", "", 0, 1997));
+        while (state.Date < new DateOnly(1996, 12, 31))
+        {
+            state.AdvanceDay();
+        }
+
+        Assert.Equal(GoalStatus.Open, state.GoalStatus);
+        state.AdvanceDay();
+        Assert.Equal(GoalStatus.Won, state.GoalStatus);
+    }
+
+    private void AdvanceTo(int day)
+    {
+        do
+        {
+            _state.AdvanceDay();
+        }
+        while (_state.Date.Day != day);
+    }
+
+    [Fact]
+    public void PickCell_accounts_for_terrain_height()
+    {
+        var renderer = new IsoMapRenderer(
+            _session,
+            GraphicsTables.Load(_session.Installation),
+            new AtlasLibrary(_session.Installation));
+        _session.RuntimeGrids[0].SetValue(60, 60, 3);
+        var (x, y) = IsoMapRenderer.CellToWorld(60, 60);
+
+        // Centre of the raised tile: 3 levels * 9 px above the flat position.
+        Assert.Equal((60, 60), renderer.PickCell(x + 32, y + 16 - 27));
+        // The flat-ground inverse ignores the lift and lands on a different cell.
+        Assert.NotEqual((60, 60), IsoMapRenderer.WorldToCell(x + 32, y + 16 - 27));
+    }
+
+    [Fact]
+    public void Roads_autotile_from_their_neighbours_and_revert_on_removal()
+    {
+        var ground = _session.RuntimeGrids[1];
+        Assert.Equal(BuildResult.Ok, _state.BuildRoad(70, 70));
+        Assert.Equal(10, ground.GetValue(70, 70)); // lone tile: straight along columns
+
+        _state.BuildRoad(70, 71);
+        _state.BuildRoad(71, 71);
+        Assert.Equal(20, ground.GetValue(70, 71)); // connects down + left: curve
+        Assert.Equal(11, ground.GetValue(71, 71)); // dead end pointing up: straight along rows
+
+        _state.BuildRoad(69, 71);
+        Assert.Equal(15, ground.GetValue(70, 71)); // up + down + left: T junction
+        Assert.Equal(GameState.StartingMoney - (4 * _state.Economy.RoadCost), _state.Money);
+
+        Assert.True(_state.RemoveRoad(70, 70));
+        Assert.Equal(0, ground.GetValue(70, 70)); // sand surface restored
+        Assert.Equal(11, ground.GetValue(70, 71)); // T became a row straight
+        Assert.False(_state.RemoveRoad(70, 70));
+    }
+
+    [Theory]
+    [InlineData(1, 100)]
+    [InlineData(2, 80)]
+    [InlineData(3, 55)]
+    [InlineData(4, 30)]
+    [InlineData(5, 0)]
+    public void Connection_depends_on_the_ring_in_which_the_first_road_lies(int distance, int expected)
+    {
+        _state.Build(52, 50, 50);
+        var house = _state.BuildingAt(50, 50)!;
+        var width = house.Info.Cols;
+        Assert.Equal(BuildResult.Ok, _state.BuildRoad(50, 50 + width - 1 + distance));
+
+        Assert.Equal(expected, _state.Connection(house));
+    }
+
+    [Fact]
+    public void A_drawn_road_takes_a_slope_only_up_or_down()
+    {
+        Assert.Equal(BuildResult.Ok, _state.ChangeHeight(59, 60, 1));
+        Assert.Equal(BuildResult.Ok, _state.ChangeHeight(60, 60, 1));
+        Assert.Equal(3, _state.Session.RuntimeGrids[3].GetValue(60, 61)); // rises along the columns
+
+        Assert.Equal(BuildResult.NotFlat, _state.BuildRoad(60, 61, (1, 0)));
+        Assert.Equal(BuildResult.Ok, _state.BuildRoad(60, 61, (0, 1)));
+    }
+
+    [Fact]
+    public void Roads_cannot_cross_water_or_buildings()
+    {
+        _session.RuntimeGrids[1].SetValue(80, 80, 2);
+        _state.Build(0, 81, 81);
+        _state.AdvanceDay();
+        _state.AdvanceDay();
+
+        Assert.Equal(BuildResult.BadGround, _state.CanBuildRoad(80, 80));
+        Assert.Equal(BuildResult.Occupied, _state.CanBuildRoad(81, 81));
+    }
+
+    [Fact]
+    public void Harbour_needs_water_on_its_side_and_orientation_follows_the_coast()
+    {
+        // Sea along row 100 (columns 100..105), flat sand below it: the water lies to the north-west (lower rows).
+        for (var c = 100; c <= 105; c++)
+        {
+            _session.RuntimeGrids[1].SetValue(100, c, 2);
+        }
+
+        // Harbour 1 NW (type 90): 2x1, water on the lowest row.
+        Assert.Equal(BuildResult.Ok, _state.CanBuild(90, 100, 101));
+        Assert.Equal(BuildResult.BadGround, _state.CanBuild(88, 100, 101)); // SO would need water on row 101
+
+        (int Row, int Col) Anchor(int type, int row, int col) => (row, col);
+        var picked = _state.ResolveOrientation(88, 100, 101, Anchor);
+        Assert.Equal(90, picked.Type);
+        Assert.Equal(BuildResult.Ok, picked.Result);
+
+        Assert.Equal(BuildResult.Ok, _state.Build(picked.Type, picked.Row, picked.Col));
+        Assert.Equal(90, _session.RuntimeGrids[2].GetValue(100, 101));
+        Assert.Equal(90, _session.RuntimeGrids[2].GetValue(101, 101));
+    }
+
+    [Fact]
+    public void Loan_starts_at_half_the_limit_and_can_be_repaid_and_borrowed()
+    {
+        var step = _state.Economy.LoanStep;
+        Assert.Equal(GameState.StartingLoan, _state.Loan);
+        Assert.Equal(2 * GameState.StartingLoan, _state.MaxDebt);
+
+        Assert.Equal(step, _state.Repay(step));
+        Assert.Equal(GameState.StartingMoney - step, _state.Money);
+        Assert.Equal(GameState.StartingLoan + step, _state.Borrow(long.MaxValue));
+        Assert.Equal(_state.MaxDebt, _state.Loan);
+    }
+
+    [Fact]
+    public void Repay_is_limited_by_cash_and_debt()
+    {
+        Assert.Equal(GameState.StartingMoney, _state.Repay(long.MaxValue));
+        Assert.Equal(0, _state.Money);
+        Assert.Equal(0, _state.Repay(1_000));
+    }
+
+    [Fact]
+    public void Month_start_adds_a_history_point()
+    {
+        _state.Build(0, 50, 50);
+        Assert.Single(_state.History);
+
+        _state.AdvanceDay();
+
+        Assert.Equal(2, _state.History.Count);
+        Assert.Equal(_state.Money, _state.History[^1].Money);
+        Assert.Equal(1000, _state.History[^1].BuildingValue);
+    }
+
+    [Fact]
+    public void Raising_land_keeps_slopes_drawable_and_costs_money()
+    {
+        var heights = _session.RuntimeGrids[0];
+        for (var r = 1; r <= 249; r++)
+        {
+            for (var c = 1; c <= 249; c++)
+            {
+                heights.SetValue(r, c, 1);
+            }
+        }
+
+        Assert.Equal(BuildResult.Ok, _state.ChangeHeight(60, 60, 1));
+        Assert.Equal(BuildResult.Ok, _state.ChangeHeight(60, 60, 1));
+
+        Assert.Equal(3, heights.GetValue(60, 60));
+        Assert.Equal(2, heights.GetValue(60, 61));
+        for (var r = 58; r <= 63; r++)
+        {
+            for (var c = 58; c <= 63; c++)
+            {
+                var shape = Terrain.ShapeFor(heights.GetValue(r - 1, c - 1), heights.GetValue(r - 1, c), heights.GetValue(r, c - 1), heights.GetValue(r, c));
+                Assert.Equal(shape, _session.RuntimeGrids[3].GetValue(r, c));
+            }
+        }
+
+        Assert.True(_state.Money < GameState.StartingMoney);
+    }
+
+    [Fact]
+    public void Saved_games_restore_money_buildings_and_map()
+    {
+        _state.Build(1, 10, 20);
+        _state.AdvanceDay();
+        _state.AdvanceDay();
+        _state.SetAdvertising(3);
+        using var buffer = new MemoryStream();
+        _state.Save(buffer);
+        buffer.Position = 0;
+
+        var session = GameSession.Start(_root, "SZENARIO/T.HIS");
+        var tables = GraphicsTables.Load(session.Installation);
+        var loaded = GameState.Load(session, GameRules.Load(session.Installation, tables, session.BuildingCatalog), SaveData.Read(buffer));
+
+        Assert.Equal(_state.Money, loaded.Money);
+        Assert.Equal(_state.Date, loaded.Date);
+        Assert.Equal(3, loaded.AdvertisingLevel);
+        Assert.Equal(1, session.RuntimeGrids[2].GetValue(11, 21));
+        Assert.Single(loaded.EnumerateBuildings());
+    }
+
+    [Fact]
+    public void Saves_of_the_first_version_keep_condition_and_price()
+    {
+        _state.Build(52, 50, 50);
+        using var buffer = new MemoryStream();
+        _state.Save(buffer);
+        buffer.Position = 0;
+        var data = SaveData.Read(buffer);
+        data.Version = 1;
+        data.Buildings = [new SavedBuilding(50, 50, 80, 40, 300, 0, 0)];
+
+        var session = GameSession.Start(_root, "SZENARIO/T.HIS");
+        var tables = GraphicsTables.Load(session.Installation);
+        var loaded = GameState.Load(session, GameRules.Load(session.Installation, tables, session.BuildingCatalog), data);
+
+        var house = loaded.BuildingAt(50, 50)!;
+        Assert.Equal(80, house.Condition);
+        Assert.Equal(300, house.Price);
+        Assert.Equal(120, house.Charge);
+    }
+
+    [Fact]
+    public void EnumerateBuildings_returns_one_entry_per_multi_cell_building()
+    {
+        _state.Build(1, 10, 20);
+        _state.AdvanceDay();
+        _state.AdvanceDay();
+
+        var building = Assert.Single(_state.EnumerateBuildings());
+        Assert.Equal((1, 10, 20), (building.Type, building.Row, building.Col));
+    }
+
+    [Fact]
+    public void Minimap_maps_cells_to_pixels_and_back()
+    {
+        foreach (var (row, col) in new[] { (1, 1), (249, 249), (1, 249), (249, 1), (100, 77) })
+        {
+            var (x, y) = MapOverview.CellToMinimap(row, col);
+            Assert.InRange(x, 0, MapOverview.MinimapWidth - 2);
+            Assert.InRange(y, 0, MapOverview.MinimapHeight - 1);
+            var (r, c) = MapOverview.MinimapToCell(x, y);
+            Assert.InRange(r, row - 1, row + 1);
+            Assert.InRange(c, col - 1, col + 1);
+        }
+
+        var image = MapOverview.RenderMinimap(_session);
+        Assert.Equal((MapOverview.MinimapWidth, MapOverview.MinimapHeight), (image.Width, image.Height));
+    }
+
+    private static byte[] CreateFlatSandScenario()
+    {
+        var gridOffset = LegacyScenarioReader.RuntimeGridOffset;
+        var gridSize = LegacyMapGrid.StorageCellCount;
+        var bytes = new byte[LegacyScenarioReader.ObjectPoolOffset + LegacyObjectPool.StorageSize];
+        bytes[0] = 5;
+        Encoding.ASCII.GetBytes("1.000").CopyTo(bytes, 1);
+        bytes.AsSpan(gridOffset, gridSize).Fill(1);                       // one island
+        bytes.AsSpan(gridOffset + (2 * gridSize), gridSize).Fill(0xff); // no buildings
+        bytes.AsSpan(gridOffset + (3 * gridSize), gridSize).Fill(16);   // flat
+        return bytes;
+    }
+}
