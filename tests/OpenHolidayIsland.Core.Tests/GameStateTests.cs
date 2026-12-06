@@ -469,6 +469,29 @@ public sealed class GameStateTests : IDisposable
     }
 
     [Fact]
+    public void The_problem_list_gathers_buildings_with_the_same_problem_in_one_line_to_unfold()
+    {
+        foreach (var col in new[] { 50, 60, 70 })
+        {
+            Assert.Equal(BuildResult.Ok, _state.Build(52, 50, col));
+        }
+
+        _state.Build(52, 80, 50);
+        Assert.Equal(BuildResult.Ok, _state.BuildRoad(80, 50 + _state.BuildingAt(80, 50)!.Info.Cols));
+        var problems = _state.Problems();
+        var closed = Ui.Windows.ProblemsWindow.Lines(problems, new HashSet<ProblemKind>());
+        var roads = Assert.Single(closed, l => l.Kind == ProblemKind.NoRoad);
+        Assert.Equal(3, roads.Members.Count); // the house at the road is not among them
+        Assert.False(roads.Child);
+        Assert.All(closed.Where(l => l.Kind != ProblemKind.NoRoad), l => Assert.Single(l.Members)); // islands one by one
+
+        var open = Ui.Windows.ProblemsWindow.Lines(problems, new HashSet<ProblemKind> { ProblemKind.NoRoad });
+        Assert.Equal(closed.Count + 3, open.Count);
+        var at = open.ToList().IndexOf(open.Single(l => l.Kind == ProblemKind.NoRoad && !l.Child));
+        Assert.All(open.Skip(at + 1).Take(3), l => Assert.True(l.Child && l.Members.Count == 1));
+    }
+
+    [Fact]
     public void Buildings_that_allow_it_stand_on_a_slope_and_pay_for_the_foundation()
     {
         Assert.Equal(BuildResult.Ok, _state.ChangeHeight(30, 30, 1)); // cell (31, 31) slopes down from its north corner

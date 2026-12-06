@@ -70,6 +70,56 @@ public sealed class ProblemsWindow : UiWindow
         _ => (ui.State?.Rules.Get(GameState.UtilityType(category))?.Name ?? "Versorgung", false),
     };
 
+    /// <summary>From this many building problems of one kind on, the list shows them as one line to unfold.</summary>
+    public const int GroupFrom = 3;
+
+    private readonly HashSet<ProblemKind> _open = [];
+    private IReadOnlyList<ProblemLine> _lines = [];
+
+    /// <summary>
+    /// The lines of the list: island problems one by one, building problems of a kind together when there are
+    /// <see cref="GroupFrom"/> or more, followed by their members if that kind is unfolded.
+    /// </summary>
+    public static IReadOnlyList<ProblemLine> Lines(IReadOnlyList<Problem> problems, IReadOnlySet<ProblemKind> open)
+    {
+        ArgumentNullException.ThrowIfNull(problems);
+        ArgumentNullException.ThrowIfNull(open);
+        var lines = new List<ProblemLine>();
+        foreach (var group in problems.GroupBy(p => p.Building is null ? (ProblemKind?)null : p.Kind))
+        {
+            var members = group.ToList();
+            if (group.Key is not { } kind || members.Count < GroupFrom)
+            {
+                lines.AddRange(members.Select(p => new ProblemLine(p.Kind, [p], Child: false)));
+                continue;
+            }
+
+            lines.Add(new ProblemLine(kind, members, Child: false));
+            if (open.Contains(kind))
+            {
+                lines.AddRange(members.Select(p => new ProblemLine(p.Kind, [p], Child: true)));
+            }
+        }
+
+        return lines;
+    }
+
+    /// <summary>Headline and detail of a line that stands for several buildings.</summary>
+    public static (string Title, string Detail) DescribeGroup(GameUi ui, ProblemKind kind, IReadOnlyList<Problem> members)
+    {
+        ArgumentNullException.ThrowIfNull(ui);
+        ArgumentNullException.ThrowIfNull(members);
+        var count = members.Count;
+        var worst = members.Max(p => p.Penalty);
+        return kind switch
+        {
+            ProblemKind.NoRoad => ($"{count} Gebäude ohne nahe Straße", $"bis −{worst} % Sterne"),
+            ProblemKind.PoorCondition => ($"{count} Gebäude verfallen", $"bis −{worst} % Sterne"),
+            ProblemKind.Loss => ($"{count} Gebäude mit Verlust", $"zusammen {ui.Money(members.Sum(p => p.Have))} im letzten Monat"),
+            _ => ($"{count} Gebäude mit wenig Gästen", $"Auslastung ab {members.Min(p => p.Have)} %"),
+        };
+    }
+
     protected override void OnPaint(UiCanvas canvas)
     {
         ModernFrame(canvas, "Was läuft schief?");
@@ -79,17 +129,36 @@ public sealed class ProblemsWindow : UiWindow
         }
 
         var problems = Ui.Main?.CurrentProblems ?? state.Problems();
-        _first = Math.Clamp(_first, 0, Math.Max(0, problems.Count - Rows));
-        for (var i = 0; i < Rows && _first + i < problems.Count; i++)
+        var lines = _lines = Lines(problems, _open);
+        _first = Math.Clamp(_first, 0, Math.Max(0, lines.Count - Rows));
+        for (var i = 0; i < Rows && _first + i < lines.Count; i++)
         {
-            var problem = problems[_first + i];
-            var row = new UiRect(10, ListTop + (i * RowHeight), Width - 20, RowHeight - 2);
-            ModernButton(canvas, row, string.Empty, () => Show(problem), flat: true, help: "Hinspringen");
-            var serious = problem.Kind is ProblemKind.Transport or ProblemKind.Loss || problem.Penalty >= 20;
+            var line = lines[_first + i];
+            var indent = line.Child ? 18 : 0;
+            var row = new UiRect(10 + indent, ListTop + (i * RowHeight), Width - 20 - indent, RowHeight - 2);
+            var single = line.Members.Count == 1 ? line.Members[0] : null;
+            if (single is not null)
+            {
+                ModernButton(canvas, row, string.Empty, () => Show(single), flat: true, help: "Hinspringen");
+            }
+            else
+            {
+                var kind = line.Kind;
+                var open = _open.Contains(kind);
+                ModernButton(canvas, row, string.Empty, () => Toggle(kind), open, flat: !open, help: open ? "Zuklappen" : "Alle zeigen");
+            }
+
+            var serious = line.Members.Any(p => p.Kind is ProblemKind.Transport or ProblemKind.Loss || p.Penalty >= 20);
             canvas.Round(new UiRect(row.X + 6, row.Y + 8, 3, row.Height - 16), 1, serious ? Theme.Bad : Theme.Warn);
-            var (title, detail) = Describe(Ui, problem);
-            Type.Draw(canvas, Type.Fit(title, row.Width - 30), row.X + 17, row.Y + 2, Theme.Text);
-            Type.Draw(canvas, Type.Fit(detail, row.Width - 30, FontFace.Small), row.X + 17, row.Y + 18, Theme.Muted, FontFace.Small);
+            var (title, detail) = single is not null ? Describe(Ui, single) : DescribeGroup(Ui, line.Kind, line.Members);
+            var textWidth = row.Width - 30;
+            if (single is null && line.Kind == ProblemKind.PoorCondition)
+            {
+                textWidth -= RenovateButton(canvas, state, row, line.Members);
+            }
+
+            Type.Draw(canvas, Type.Fit(title, textWidth), row.X + 17, row.Y + 2, Theme.Text);
+            Type.Draw(canvas, Type.Fit(detail, textWidth, FontFace.Small), row.X + 17, row.Y + 18, Theme.Muted, FontFace.Small);
         }
 
         var footer = ListTop + (Rows * RowHeight) + 8;
@@ -99,10 +168,49 @@ public sealed class ProblemsWindow : UiWindow
         }
         else
         {
-            var shown = Math.Min(Rows, problems.Count - _first);
-            var range = problems.Count > Rows ? $"{_first + 1}–{_first + shown} von {problems.Count}" : $"{problems.Count}";
-            Type.Draw(canvas, $"{range} Probleme  ·  Klick springt hin", 16, footer, Theme.Muted, FontFace.Small);
+            var count = problems.Count == 1 ? "1 Problem" : $"{problems.Count} Probleme";
+            var scroll = lines.Count > Rows ? $"  ·  Zeilen {_first + 1}–{Math.Min(lines.Count, _first + Rows)} von {lines.Count}" : string.Empty;
+            Type.Draw(canvas, $"{count}{scroll}  ·  Klick springt hin", 16, footer, Theme.Muted, FontFace.Small);
         }
+    }
+
+    private void Toggle(ProblemKind kind)
+    {
+        if (!_open.Remove(kind))
+        {
+            // Unfolded, the group goes to the top, so that its buildings come into view.
+            _open.Add(kind);
+            var index = _lines.ToList().FindIndex(l => !l.Child && l.Members.Count > 1 && l.Kind == kind);
+            if (index >= 0)
+            {
+                _first = index;
+            }
+        }
+    }
+
+    // "Renovieren" for all run-down buildings of a group line; returns the width it takes.
+    private int RenovateButton(UiCanvas canvas, GameState state, UiRect row, IReadOnlyList<Problem> members)
+    {
+        const int width = 150;
+        var buildings = members.Select(p => p.Building!).ToList();
+        var cost = buildings.Sum(state.RenovationCost);
+        var button = new UiRect(row.Right - width - 6, row.Y + 4, width, row.Height - 8);
+        ModernButton(
+            canvas,
+            button,
+            $"Renovieren {Ui.Money(cost)}",
+            () =>
+            {
+                foreach (var building in buildings.Where(b => state.RenovationCost(b) > 0))
+                {
+                    state.Renovate(building);
+                }
+
+                Ui.ShowMessage($"Renoviert: {Ui.Money(cost)}");
+            },
+            enabled: cost > 0 && cost <= state.Money,
+            help: "Alle diese Gebäude renovieren");
+        return width + 8;
     }
 
     private void Show(Problem problem)
@@ -128,3 +236,6 @@ public sealed class ProblemsWindow : UiWindow
         }
     }
 }
+
+/// <summary>A line of the problem list: one problem, or several buildings with the same kind of problem.</summary>
+public sealed record ProblemLine(ProblemKind Kind, IReadOnlyList<Problem> Members, bool Child);
