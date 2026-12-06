@@ -75,6 +75,7 @@ public sealed partial class GameState
     private readonly Dictionary<(int Row, int Col), PlacedBuilding> _buildings = [];
     private readonly List<HistoryPoint> _history = [];
     private readonly Random _random;
+    private readonly int _seed;
 
     /// <param name="resume">
     /// The file is a game saved by the original (from its <c>MAPS</c> folder): goal, difficulty, cash, loan and
@@ -86,6 +87,7 @@ public sealed partial class GameState
         _session = session;
         Rules = rules;
         _random = new Random(seed);
+        _seed = seed;
         var saved = resume ? session.Scenario.State : null;
         Goal = goal ?? ScenarioGoal.For(session.Installation, session.ScenarioPath, saved?.ScenarioNumber ?? 0);
         MapChanged += () => _islandCache = null;
@@ -99,6 +101,7 @@ public sealed partial class GameState
         StartedFromFile = _session.Scenario.State?.StartDay is not null;
         ScanBuildings();
         ApplyScenarioState();
+        TakeOverGreen();
         StartOpponents(opponents ?? saved?.Opponents ?? Goal.Opponents, seed);
         ScheduleEvents();
         RecordHistory();
@@ -628,7 +631,7 @@ public sealed partial class GameState
             }
         }
 
-        if (finished)
+        if (GrowPalms() | GrowPalms() || finished) // the palms move in two of the day's steps (3 and 5)
         {
             MapChanged?.Invoke();
         }

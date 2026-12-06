@@ -368,6 +368,7 @@ public sealed class OriginalDataTests
         var stored = session.Scenario.State!;
         Assert.Equal(3, stored.ScenarioNumber);
         Assert.Equal(2_000_000, stored.MaxDebt);
+        Assert.Equal((1061, 206), stored.IslandGreens[0]); // the island without buildings: area and green counter
         foreach (var scenario in installation.EnumerateScenarios())
         {
             var file = GameSession.Start(root, scenario).Scenario.State!;
@@ -375,6 +376,7 @@ public sealed class OriginalDataTests
         }
 
         var started = new GameState(session, rules);
+        Assert.Equal(20_000_000, started.Money); // easy: twice the 2 000 000 units of the file, half of that as cash
         Assert.Equal(started.MaxDebt / 2, started.Money);
 
         var resumed = new GameState(GameSession.Start(root, "SZENARIO/KOENIG.HIS"), rules, resume: true);

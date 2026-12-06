@@ -41,11 +41,15 @@ public sealed partial class GameState
     private void StartAccounts(Difficulty difficulty)
     {
         Difficulty = difficulty;
+
+        // The parameters of the map file replace those of MODATYP.DAT when it is loaded (1010:0D4C): every shipped
+        // file holds 2 000 000 units, twice the value of MODATYP, so easy starts with 20 million DM as in the original.
+        var limit = _session.Scenario.State?.MaxDebt is { } units ? units * Economy.CurrencyFactor : Economy.MaxDebt;
         MaxDebt = difficulty switch
         {
-            Difficulty.Easy => Economy.MaxDebt * 2,
-            Difficulty.Medium => Economy.MaxDebt,
-            _ => Economy.MaxDebt / 2,
+            Difficulty.Easy => limit * 2,
+            Difficulty.Medium => limit,
+            _ => limit / 2,
         };
         Money = MaxDebt / 2;
         Loan = MaxDebt / 2;

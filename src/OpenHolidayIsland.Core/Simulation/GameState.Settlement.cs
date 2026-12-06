@@ -208,6 +208,14 @@ public sealed partial class GameState
             }
         }
 
+        foreach (var ((row, col), dead) in _greenDrift)
+        {
+            if (map.At(row, col) is >= 0 and var id)
+            {
+                islands[id].Green += dead;
+            }
+        }
+
         foreach (var building in EnumerateBuildings())
         {
             var id = IslandOf(map, building);

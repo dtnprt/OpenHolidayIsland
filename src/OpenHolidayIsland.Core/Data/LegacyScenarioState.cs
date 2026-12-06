@@ -47,6 +47,7 @@ public sealed class LegacyScenarioState
     private const int MenuAfterLists = 76916; // the same in all 13 shipped files
     private const int Views = 4;
     private const int IslandSize = 0x364;
+    private const int IslandAreaOffset = 0x352; // land cells, then the green and the built counter (1078:0EDA)
     private const int LodgingSize = 0x2c;
     private const int OtherSize = 0x1b;
     private const int LodgingChargeOffset = 0x12;
@@ -117,6 +118,12 @@ public sealed class LegacyScenarioState
     /// <summary>Index 0 is the player.</summary>
     public IReadOnlyList<LegacyOwnerState> OwnerStates { get; }
 
+    /// <summary>
+    /// The island records' land area and green counter (<c>+0x352/+0x354</c>). The original only counts the
+    /// counter on (palms planted, nature finished) and never takes off a palm that dies, so it runs ahead of the map.
+    /// </summary>
+    public IReadOnlyList<(int Area, int Green)> IslandGreens { get; private init; } = [];
+
     /// <summary>The original's scenario number (<c>DS:006E</c>): 0 standard game, 1..6 scenarios, 8..13 expansion.</summary>
     public int ScenarioNumber { get; private init; }
 
@@ -146,9 +153,16 @@ public sealed class LegacyScenarioState
 
         var accounts = file.Length - AccountsFromEnd;
         var position = ListOffset;
+        var greens = new List<(int Area, int Green)>();
         if (!TrySkip(file, ref position, IslandSize, accounts))
         {
             return null;
+        }
+
+        for (var record = ListOffset + 2; record + IslandSize <= position; record += IslandSize)
+        {
+            greens.Add((BinaryPrimitives.ReadUInt16LittleEndian(file[(record + IslandAreaOffset)..]),
+                BinaryPrimitives.ReadUInt16LittleEndian(file[(record + IslandAreaOffset + 2)..])));
         }
 
         var buildings = new List<LegacyBuildingState>();
@@ -182,6 +196,7 @@ public sealed class LegacyScenarioState
             DifficultyLevel = difficulty is >= 0 and <= 2 ? difficulty : null,
             MaxDebt = ReadParameters(file[..accounts], position, out var opponents),
             Opponents = opponents,
+            IslandGreens = greens,
         };
     }
 

@@ -622,6 +622,39 @@ public sealed class GameStateTests : IDisposable
     }
 
     [Fact]
+    public void Palms_come_and_go_and_the_dead_ones_stay_in_the_green_count_across_a_save()
+    {
+        for (var day = 0; day < 1500; day++)
+        {
+            _state.AdvanceDay();
+        }
+
+        var palms = 0;
+        for (var row = 1; row < 250; row++)
+        {
+            for (var col = 1; col < 250; col++)
+            {
+                palms += _session.RuntimeGrids[2].GetValue(row, col) == GameRules.PalmType ? 1 : 0;
+            }
+        }
+
+        Assert.InRange(palms, 1000, 60_000);
+        using var buffer = new MemoryStream();
+        _state.Save(buffer);
+        buffer.Position = 0;
+        var data = SaveData.Read(buffer);
+        Assert.NotEmpty(data.GreenDrift!);
+
+        var session = GameSession.Start(_root, "SZENARIO/T.HIS");
+        var tables = GraphicsTables.Load(session.Installation);
+        var loaded = GameState.Load(session, GameRules.Load(session.Installation, tables, session.BuildingCatalog), data);
+        using var again = new MemoryStream();
+        loaded.Save(again);
+        again.Position = 0;
+        Assert.Equal(data.GreenDrift!.Sum(d => d[2]), SaveData.Read(again).GreenDrift!.Sum(d => d[2]));
+    }
+
+    [Fact]
     public void Saves_of_the_first_version_keep_condition_and_price()
     {
         _state.Build(52, 50, 50);

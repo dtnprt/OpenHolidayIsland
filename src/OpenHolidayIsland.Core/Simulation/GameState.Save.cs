@@ -38,6 +38,9 @@ public sealed class SaveData
 
     public int GreenQuality { get; set; } = 50;
 
+    /// <summary>Dead palms the green counters still hold, as row, column and count.</summary>
+    public List<int[]>? GreenDrift { get; set; }
+
     public long LastMonthResult { get; set; }
 
     public GoalStatus GoalStatus { get; set; }
@@ -140,6 +143,7 @@ public sealed partial class GameState
             MaxDebt = MaxDebt,
             Reputations = _reputation,
             GreenQuality = _greenQuality,
+            GreenDrift = [.. _greenDrift.Select(d => new[] { d.Key.Row, d.Key.Col, d.Value })],
             LastMonthResult = _lastMonthResult,
             GoalStatus = GoalStatus,
             CurrentYear = CurrentYear.Values,
@@ -227,6 +231,15 @@ public sealed partial class GameState
             state.MaxDebt = data.MaxDebt;
             state._greenQuality = data.GreenQuality;
             state._lastMonthResult = data.LastMonthResult;
+            state._greenDrift.Clear();
+            foreach (var cell in data.GreenDrift ?? [])
+            {
+                if (cell is [var row, var col, var count])
+                {
+                    state._greenDrift[(row, col)] = count;
+                }
+            }
+
             if (data.Reputations is { Length: Players })
             {
                 data.Reputations.CopyTo(state._reputation, 0);
