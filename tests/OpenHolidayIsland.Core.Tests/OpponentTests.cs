@@ -92,4 +92,59 @@ public sealed class OpponentTests
         var loaded = GameState.Load(Load(root, "KOENIG").Session, rules, SaveData.Read(saved));
         Assert.Equal(state.Opponents, loaded.Opponents);
     }
+
+    [Fact]
+    public void A_computer_player_levels_a_sloping_site_before_it_builds()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var (session, rules) = Load(root, "GELD");
+        var state = new GameState(session, rules);
+        var info = Enumerable.Range(0, 108).Select(rules.Get)
+            .First(i => i is { Rows: 1, Cols: 1, Ground: 2, IsScenery: false, HarborDirection: < 0, Price: > 0 })!;
+        var grids = session.RuntimeGrids;
+        bool Clear(int row, int col)
+        {
+            for (var r = row - 3; r <= row + 3; r++)
+            {
+                for (var c = col - 3; c <= col + 3; c++)
+                {
+                    if (grids[2].GetValue(r, c) is not (0xff or GameRules.PalmType) || state.IsRoad(r, c) || grids[5].GetValue(r, c) != 0)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            var corners = new[] { grids[0].GetValue(row - 1, col - 1), grids[0].GetValue(row - 1, col), grids[0].GetValue(row, col - 1), grids[0].GetValue(row, col) };
+            return corners.Min() >= 1 && (corners.Min() + corners.Max()) / 2 is > 0 and < 10;
+        }
+
+        var site = Enumerable.Range(10, 230).SelectMany(r => Enumerable.Range(10, 230).Select(c => (Row: r, Col: c)))
+            .First(p => state.CanBuild(info.Type, p.Row, p.Col) == BuildResult.NotFlat && Clear(p.Row, p.Col));
+
+        using var saved = new MemoryStream();
+        state.Save(saved);
+        saved.Position = 0;
+        var data = SaveData.Read(saved);
+        var opponent = data.Opponents![0];
+        opponent.Strategy = OpponentStrategy.Build;
+        opponent.Step = OpponentStep.Build;
+        opponent.Type = info.Type;
+        opponent.Position = new MapPoint(site.Row, site.Col);
+        opponent.BuildTries = 0;
+        var (again, _) = Load(root, "GELD");
+        var loaded = GameState.Load(again, rules, data);
+        loaded.Tuning.OpponentStepsPerDay = 1;
+        for (var day = 0; day < 20 && again.RuntimeGrids[5].GetValue(site.Row, site.Col) == 0; day++)
+        {
+            loaded.AdvanceDay();
+        }
+
+        Assert.Equal(opponent.Owner, again.RuntimeGrids[5].GetValue(site.Row, site.Col));
+        Assert.Equal(Terrain.FlatShape, again.RuntimeGrids[3].GetValue(site.Row, site.Col));
+    }
 }

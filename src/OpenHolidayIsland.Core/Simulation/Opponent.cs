@@ -21,6 +21,9 @@ public enum OpponentStep
     PlanRoad,
     LayRoad,
     MoveIsland,
+
+    /// <summary>Levels the chosen site one corner step at a time (10A8:173B), then tries to build again.</summary>
+    Level,
 }
 
 /// <summary>What an island is short of; the order is that of the rows in <c>COMPBAU.DAT</c> (DS:70CE).</summary>
@@ -85,6 +88,12 @@ public sealed class Opponent
     public bool FirstRoad { get; set; }
 
     public int RoadTries { get; set; }
+
+    /// <summary>Attempts to build at the chosen site; the second failure gives the site up.</summary>
+    public int BuildTries { get; set; }
+
+    /// <summary>The height the site is being levelled to, once chosen.</summary>
+    public int? LevelHeight { get; set; }
 
     public int PlanTries { get; set; }
 

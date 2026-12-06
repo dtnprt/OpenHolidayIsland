@@ -271,6 +271,13 @@ public sealed partial class GameState
             case OpponentStep.Build:
                 BuildChosen(o);
                 break;
+            case OpponentStep.Level:
+                if (Level(o))
+                {
+                    o.Step = OpponentStep.Build;
+                }
+
+                break;
             case OpponentStep.PlanRoad:
                 if (++o.PlanTries > 20)
                 {
@@ -462,6 +469,7 @@ public sealed partial class GameState
             if (Islands.At(row, col) == island && SuitsOpponent(o, info, row, col))
             {
                 o.Position = new MapPoint(row, col);
+                o.BuildTries = 0;
                 return true;
             }
         }
@@ -471,7 +479,8 @@ public sealed partial class GameState
 
     private bool SuitsOpponent(Opponent o, BuildingInfo info, int row, int col)
     {
-        if (CanBuild(info.Type, row, col, o.Owner) != BuildResult.Ok)
+        // A slope does not put a computer player off: it levels the site first (10A8:0F67 only wants it free).
+        if (CanBuild(info.Type, row, col, o.Owner) is not (BuildResult.Ok or BuildResult.NotFlat))
         {
             return false;
         }
@@ -522,11 +531,15 @@ public sealed partial class GameState
     private void BuildChosen(Opponent o)
     {
         var (row, col) = (o.Position.Row, o.Position.Col);
-        if (Rules.Get(o.Type) is not { } info || CanBuild(info.Type, row, col, o.Owner) != BuildResult.Ok)
+        var result = Rules.Get(o.Type) is { } known ? CanBuild(known.Type, row, col, o.Owner) : BuildResult.UnknownType;
+        if (result != BuildResult.Ok)
         {
-            o.Step = OpponentStep.FindRoad;
+            o.LevelHeight = null;
+            o.Step = ++o.BuildTries <= 1 && result == BuildResult.NotFlat ? OpponentStep.Level : OpponentStep.FindRoad;
             return;
         }
+
+        var info = Rules.Get(o.Type)!;
 
         Charge(o, -info.Price);
         Erect(info, row, col, o.Owner);
@@ -548,6 +561,88 @@ public sealed partial class GameState
         {
             o.Step = OpponentStep.ChooseNeed;
         }
+    }
+
+    /// <summary>
+    /// One step of levelling the site (10A8:173B): first the height halfway between the lowest and the highest corner,
+    /// if the building's ground goes with it (sand up to 2, grass from 3); then one corner, from a random start, one
+    /// level towards it. True when the site is level or the work has to stop.
+    /// </summary>
+    private bool Level(Opponent o)
+    {
+        if (Rules.Get(o.Type) is not { } info)
+        {
+            return true;
+        }
+
+        var heights = _session.RuntimeGrids[HeightLayer];
+        var (row, col) = (o.Position.Row, o.Position.Col);
+        if (o.LevelHeight is not { } target)
+        {
+            int low = int.MaxValue, high = 0;
+            for (var r = row - 1; r <= row + info.Rows - 1; r++)
+            {
+                for (var c = col - 1; c <= col + info.Cols - 1; c++)
+                {
+                    if (r >= 0 && c >= 0 && r <= LastCell && c <= LastCell)
+                    {
+                        low = Math.Min(low, heights.GetValue(r, c));
+                        high = Math.Max(high, heights.GetValue(r, c));
+                    }
+                }
+            }
+
+            var middle = (low + high) / 2;
+            var fits = info.Ground switch { SandGround => middle <= 2, GrassGround => middle >= 3, _ => true };
+            if (middle is > 0 and < 10 && fits)
+            {
+                o.LevelHeight = middle;
+                return false;
+            }
+
+            return true;
+        }
+
+        var width = info.Rows + 1;
+        var depth = info.Cols + 1;
+        var dr = _opponentRandom.Next(width);
+        for (var i = 0; i < width; i++)
+        {
+            var dc = _opponentRandom.Next(depth);
+            for (var j = 0; j < depth; j++)
+            {
+                var (r, c) = (row - 1 + dr, col - 1 + dc);
+                if (r >= FirstCell && c >= FirstCell && r <= LastCell && c <= LastCell)
+                {
+                    int holder = _session.RuntimeGrids[OwnerLayer].GetValue(r, c);
+                    if (holder != 0 && holder != o.Owner)
+                    {
+                        o.LevelHeight = null;
+                        return true;
+                    }
+
+                    int h = heights.GetValue(r, c);
+                    if (h != target)
+                    {
+                        var done = ChangeHeight(r, c, h < target ? 1 : -1, o.Owner, apply: true) != BuildResult.Ok;
+                        _opponentsChangedMap = true;
+                        if (done)
+                        {
+                            o.LevelHeight = null;
+                        }
+
+                        return done;
+                    }
+                }
+
+                dc = (dc + 17) % depth;
+            }
+
+            dr = (dr + 17) % width;
+        }
+
+        o.LevelHeight = null;
+        return true;
     }
 
     /// <summary>Notes the free cells around the first building as places for the first road (10A8:14B2).</summary>

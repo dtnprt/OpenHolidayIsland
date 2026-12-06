@@ -388,7 +388,11 @@ public sealed partial class GameState
     /// Raises (+1) or lowers (-1) the south corner of a cell, i.e. vertex (row, col) of the height layer.
     /// Neighbouring vertices follow so that no slope gets steeper than one level.
     /// </summary>
-    public BuildResult ChangeHeight(int row, int col, int delta, bool apply = true)
+    public BuildResult ChangeHeight(int row, int col, int delta, bool apply = true) =>
+        ChangeHeight(row, col, delta, PlayerOwner, apply);
+
+    /// <summary>The same for any owner; a computer player pays without checking its cash (1118:2C83).</summary>
+    private BuildResult ChangeHeight(int row, int col, int delta, int owner, bool apply)
     {
         var grids = _session.RuntimeGrids;
         var heights = grids[HeightLayer];
@@ -420,7 +424,7 @@ public sealed partial class GameState
                 return BuildResult.Occupied;
             }
 
-            if (grids[OwnerLayer].GetValue(r, c) > PlayerOwner)
+            if (grids[OwnerLayer].GetValue(r, c) is not 0 and var other && other != owner)
             {
                 return BuildResult.NotYours;
             }
@@ -440,7 +444,7 @@ public sealed partial class GameState
                 : (h == 0 ? Economy.SinkLandToWaterCost : Economy.SinkLandCost);
         }
 
-        if (cost > Money)
+        if (owner == PlayerOwner && cost > Money)
         {
             return BuildResult.NotEnoughMoney;
         }
@@ -460,8 +464,16 @@ public sealed partial class GameState
             RefreshTerrainCell(r, c);
         }
 
-        Book(LedgerItem.Misc, -cost);
-        Spent?.Invoke(row, col, cost);
+        if (owner == PlayerOwner)
+        {
+            Book(LedgerItem.Misc, -cost);
+            Spent?.Invoke(row, col, cost);
+        }
+        else if (OpponentOf(owner) is { } opponent)
+        {
+            Charge(opponent, -cost);
+        }
+
         MapChanged?.Invoke();
         return BuildResult.Ok;
     }
