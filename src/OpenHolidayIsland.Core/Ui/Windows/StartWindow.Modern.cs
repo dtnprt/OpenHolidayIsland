@@ -200,12 +200,9 @@ public sealed partial class StartWindow
         ModernStepper(canvas, new UiRect(preview.Right - 100, page.Y + 230, 100, 24), GameUi.Number(_sliders[0]),
             step => _sliders[0] = Math.Clamp(_sliders[0] + step, 0, 7));
 
-        var y = page.Y + 262;
-        foreach (var line in Type.Wrap("Erzeugte Inseln ohne Flüsse; der Generator ist nicht der des Originals.", page.Width - 28, FontFace.Small).Take(2))
-        {
-            Type.Draw(canvas, line, page.X + 14, y, Theme.Muted, FontFace.Small);
-            y += Type.LineHeight(FontFace.Small);
-        }
+        Type.Draw(canvas, T(15, "Flüsse:").TrimEnd(':'), preview.X, page.Y + 265, Theme.Muted, FontFace.Small);
+        ModernStepper(canvas, new UiRect(preview.Right - 100, page.Y + 260, 100, 24), GameUi.Number(_sliders[3]),
+            step => _sliders[3] = Math.Clamp(_sliders[3] + step, 0, MostRivers));
     }
 
     private void Choice(UiCanvas canvas, int x, int y, int width, string label, string low, string high, int slider)

@@ -50,7 +50,7 @@ public sealed partial class BackdropWindow : UiWindow
 
 /// <summary>
 /// The start dialogs (START1.BMP: new standard game, STARTSZE.BMP: scenarios). A standard game uses
-/// <see cref="IslandGenerator"/>, which is not the original generator; rivers are not generated.
+/// <see cref="IslandGenerator"/>, which is not the original generator; its rivers follow the original's rules.
 /// </summary>
 public sealed partial class StartWindow : UiWindow
 {
@@ -62,7 +62,9 @@ public sealed partial class StartWindow : UiWindow
 
     private readonly List<(ScenarioDefinition Definition, string Path)> _scenarios = [];
 
-    private readonly int[] _sliders = [7, 1, 1, 1];
+    // computer opponents, relief, land, rivers (DS:0092: the number of rivers, 0..10, 5 at the start)
+    private readonly int[] _sliders = [7, 1, 1, 5];
+    private const int MostRivers = 10;
     private bool _scenarioPage;
     private int _scenario;
     private int _difficulty;
@@ -221,7 +223,7 @@ public sealed partial class StartWindow : UiWindow
             var y = 240 + (i * 20);
             Ui.Font.Draw(canvas, T(rows[i].Label, string.Empty), 169, y + 2, FontColor.White);
             Ui.Font.DrawRight(canvas, T(rows[i].Low, string.Empty), 311, y + 2, FontColor.White);
-            Slider(canvas, 322, y, _sliders[index], 3, v => _sliders[index] = v);
+            Slider(canvas, 322, y, _sliders[index], index == 3 ? MostRivers + 1 : 3, v => _sliders[index] = v);
             Ui.Font.Draw(canvas, T(rows[i].High, string.Empty), 427, y + 2, FontColor.White);
         }
     }
@@ -287,7 +289,7 @@ public sealed partial class StartWindow : UiWindow
             _heightTables = IslandHeightTables.Load(Ui.Installation);
         }
 
-        return new((IslandShape)_shape, _sliders[1], _sliders[2], seed, Tables: _heightTables);
+        return new((IslandShape)_shape, _sliders[1], _sliders[2], seed, _sliders[3], _heightTables);
     }
 
     private void Continue()
