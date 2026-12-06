@@ -354,6 +354,48 @@ public sealed class OriginalDataTests
     }
 
     [Fact]
+    public void The_compass_window_chooses_the_view_and_the_corner_switches_it()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var ui = new GameUi(root, Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
+        ui.Settings.Modern = false;
+        ui.StartScenario(ui.Installation.EnumerateScenarios()[0]);
+        while (ui.Windows[^1] is not MainWindow)
+        {
+            ui.Windows[^1].Close();
+        }
+
+        ui.Render();
+        void Click(int x, int y)
+        {
+            ui.PointerMove(x, y);
+            ui.PointerDown(x, y, UiButton.Left);
+            ui.PointerUp(x, y, UiButton.Left);
+            ui.Render();
+        }
+
+        Click(ui.Width - 8, ui.Height - 8); // the corner between the scroll bars
+        var compass = ui.Find<CompassWindow>();
+        Assert.NotNull(compass);
+        Assert.Equal((ui.Width - 60, 0), (compass.X, compass.Y));
+
+        Click(compass.X + 13, compass.Y + 46); // west
+        Assert.Equal(1, ui.Main!.Rotation);
+        Assert.Equal(1, ui.State!.View);
+        Click(compass.X + 30, compass.Y + 29); // north
+        Assert.Equal(2, ui.State.View);
+        Click(compass.X + 30, compass.Y + 63); // south
+        Assert.Equal(0, ui.State.View);
+
+        Click(ui.Width - 8, ui.Height - 8);
+        Assert.False(ui.IsOpen<CompassWindow>());
+    }
+
+    [Fact]
     public void The_debug_menu_changes_every_parameter_and_takes_typed_values()
     {
         if (Install() is not { } root)

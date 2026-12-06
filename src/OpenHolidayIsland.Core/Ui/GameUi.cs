@@ -590,6 +590,7 @@ public sealed partial class GameUi
         {
             FinanceWindow => (Width - window.Width - 8, 64),
             OverviewWindow => (Width - window.Width - 8, Height - window.Height - 8),
+            CompassWindow => (Width - window.Width, 0),
             BuildingsWindow => (8, Height - window.Height - 24),
             BuildWindow => (8, Height - window.Height - 24),
             _ => ((Width - window.Width) / 2, (Height - window.Height) / 2),

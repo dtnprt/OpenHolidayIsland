@@ -525,8 +525,9 @@ public sealed partial class MainWindow : UiWindow
         canvas.DrawPart(Ui.Assets.Image("INFOLEI"), 0, 1, PanelWidth, 16, 0, bottom);
         Ui.Font.Draw(canvas.Sub(0, bottom, PanelWidth - 2, 16), Ui.Message, 4, 1);
         var corner = new UiRect(x, bottom, 16, 16);
-        canvas.Draw(Ui.Assets.Image(IsDown(corner) ? "KOMPKNPR" : "KOMPKN"), x, bottom);
-        AddRegion(corner, () => Rotate(1));
+        // The corner switches the compass window (Haupt+0x40C); it stays pressed while the compass is open.
+        canvas.Draw(Ui.Assets.Image(IsDown(corner) || Ui.IsOpen<CompassWindow>() ? "KOMPKNPR" : "KOMPKN"), x, bottom);
+        AddRegion(corner, () => Ui.Toggle(() => new CompassWindow(Ui)), "Kompass");
     }
 
     private void PaintMap(UiCanvas canvas)
