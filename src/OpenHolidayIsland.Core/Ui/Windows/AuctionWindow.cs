@@ -35,6 +35,7 @@ public sealed partial class AuctionWindow : UiWindow
     private int _mouth;
     private int _eyes;
     private int _brows;
+    private bool _started = true;
     private int _raiseStep = -1;
     private int _raiseRow;
     private double _raiseTime;
@@ -68,6 +69,7 @@ public sealed partial class AuctionWindow : UiWindow
         _hammer = _hand = -1;
         _mouth = _eyes = _brows = 0;
         _raiseStep = -1;
+        _started = !Ui.Settings.AuctionWaits; // option "Auktion wartet": the lot waits for the button "starten"
         Ui.Invalidate();
     }
 
@@ -136,7 +138,7 @@ public sealed partial class AuctionWindow : UiWindow
             }
         }
 
-        if (Ui.State is not { } state || _auction is not { Closed: false } || state.PendingAuction != _auction)
+        if (Ui.State is not { } state || _auction is not { Closed: false } || state.PendingAuction != _auction || !_started)
         {
             return;
         }
@@ -204,6 +206,13 @@ public sealed partial class AuctionWindow : UiWindow
 
     private void Bid()
     {
+        if (!_started)
+        {
+            _started = true;
+            Ui.Invalidate();
+            return;
+        }
+
         if (Ui.State is { } state && state.PendingAuction == _auction && _auction?.Leader != GameState.PlayerOwner)
         {
             var before = _auction!.Price;
@@ -231,6 +240,7 @@ public sealed partial class AuctionWindow : UiWindow
         null => string.Empty,
         { Closed: true, Leader: 0 } => "Kein Zuschlag.",
         { Closed: true } a => $"Zuschlag an {Ui.OwnerName(a.Leader)}.",
+        _ when !_started => "Startgebot",
         { Leader: 0 } => "Wer bietet?",
         { Call: 0 } a => $"{Ui.OwnerName(a.Leader)} bietet.",
         { Call: 1 } a => $"{Ui.OwnerName(a.Leader)} zum ersten ...",
@@ -283,7 +293,7 @@ public sealed partial class AuctionWindow : UiWindow
         }
         else
         {
-            Choice(canvas, panel + 6, "Bieten", Bid);
+            Choice(canvas, panel + 6, _started ? "Bieten" : "Starten", Bid);
             Choice(canvas, panel + 34, "Aussteigen", Close);
         }
     }

@@ -27,7 +27,7 @@ public sealed partial class AuctionWindow
         {
             var can = auction.Leader != GameState.PlayerOwner && auction.NextPrice <= state.Money;
             ModernButton(canvas, new UiRect(14, Height - 46, 120, 32), "Aussteigen", Close);
-            ModernButton(canvas, new UiRect(142, Height - 46, Width - 156, 32), $"Bieten  ·  {Ui.Money(auction.NextPrice)}", Bid, enabled: can, tint: can ? Theme.Accent : null);
+            ModernButton(canvas, new UiRect(142, Height - 46, Width - 156, 32), _started ? $"Bieten  ·  {Ui.Money(auction.NextPrice)}" : "Auktion starten", Bid, enabled: can || !_started, tint: can || !_started ? Theme.Accent : null);
         }
     }
 }

@@ -41,12 +41,13 @@ Stand 2026-12-03. Test-Spielstände für den Ablauf: `dotnet run --project src/O
 - [x] Auktionen mit Mitbietern, Sabotage, Wirkung von Wettbewerben und Katastrophen
 - [ ] Test des Ablaufs von Hand mit den Test-Spielständen
 - [x] Auktion: Zurufe „zum ersten/zweiten/dritten“ (`SPRADEU1/ZUM1..3`), Hammerklang `AUKHA8B`, Hände der Bieter (`AUKTHAND`, 22 Schritte wie `seg6:15ef`)
+- [x] Option „Auktion wartet“: Knopf „Starten“ vor dem Startgebot (klassisch und modern)
 - [ ] Auktion: Animation der modernen Oberfläche; Hände nur aus dem Code geprüft (kein Bildschirmfoto mit Geboten)
 - [x] Figurenebene (`Figure`, ANIMDAT1, Atlanten GRANIM2/AUTO/GROUNDAN): Wale, Haie (Sabotage) und Ölteppiche (Ölkatastrophe) laufen im Takt von zehn Schritten je Sekunde
 - [x] Boote (0x20/0x21, Pfade aus ANIMDAT4) an Häfen und landende Flugzeuge mit Schatten (Arten 7..9) an Flughäfen; vereinfacht: Flugbahn gerade, nicht die Bahnen des Originals
 - [x] Schiffe (0x22..0x24) fahren gerade auf einen Hafen zu, warten und fahren zurück (vereinfacht: kein Start an der Kartenecke; nur im Test geprüft)
 - [x] Autos (0x11..0x16) der Betriebe Fahrradverleih/Autosalon/… fahren von Zelle zu Zelle auf Straßen, Anzahl nach Auslastung (vereinfacht: ohne Fahrspuren und Fahrwegtabellen des Originals, Blickrichtung der Bilder nicht im Bild geprüft)
-- [ ] Weitere Figuren: Besucher, Bauarbeiter, Hubschrauber, Start der Flugzeuge, Bahnen der Flugzeuge wie im Original; Option „Auktion wartet“
+- [ ] Weitere Figuren: Besucher, Bauarbeiter, Hubschrauber, Start der Flugzeuge, Bahnen der Flugzeuge wie im Original
 - [x] Erweiterungsszenarien: Ziele, `EREIGN7-12`, Baumenü aus der `.HIS`, Startdialoge, Abspannfilme, Löschen
 - [ ] Erweiterungsszenarien von Hand durchspielen (Ziele sind nur kurz kopflos geprüft)
 - [x] Brücken: Flussbrücken (Straße über Boden 0x3B..0x3E im rechten Winkel) und Meeresbrücken (Ziehen von einer Wasserrampe zur gegenläufigen am anderen Ufer, Boden 95..100) wie im Original, gegen den Referenzport geprüft; die Wegsuche gibt es dort nicht, das Original legt gerade Linien
