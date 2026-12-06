@@ -683,6 +683,55 @@ public sealed partial class GameUi
         return null;
     }
 
+    /// <summary>
+    /// Moves the pointer to the nearest button of the topmost window in a direction (for a controller). False if
+    /// no window is open that has buttons, so the cross can scroll the map instead.
+    /// </summary>
+    public bool FocusStep(int dx, int dy)
+    {
+        if (_windows.Count == 0 || _windows[^1] is MainWindow)
+        {
+            return false;
+        }
+
+        var window = _windows[^1];
+        var targets = window.Regions.Where(r => r.Click is not null && r.Rect.Width > 0 && r.Rect.Height > 0)
+            .Select(r => (X: window.X + r.Rect.X + (r.Rect.Width / 2), Y: window.Y + r.Rect.Y + (r.Rect.Height / 2)))
+            .ToList();
+        if (targets.Count == 0)
+        {
+            return false;
+        }
+
+        (int X, int Y)? best = null;
+        var bestScore = double.MaxValue;
+        var inside = window.Bounds.Contains(MouseX, MouseY);
+        foreach (var t in targets)
+        {
+            double along = ((t.X - MouseX) * dx) + ((t.Y - MouseY) * dy);
+            double across = Math.Abs(((t.X - MouseX) * dy) + ((t.Y - MouseY) * dx));
+            if (inside && along < 3)
+            {
+                continue;
+            }
+
+            var score = inside ? along + (across * 2) : Math.Abs(t.X - (window.X + (window.Width / 2))) + Math.Abs(t.Y - (window.Y + (window.Height / 2)));
+            if (score < bestScore)
+            {
+                bestScore = score;
+                best = t;
+            }
+        }
+
+        if (best is not { } target)
+        {
+            return true; // nothing further that way: stay
+        }
+
+        PointerMove(target.X, target.Y);
+        return true;
+    }
+
     public void PointerMove(int x, int y)
     {
         var dx = x - MouseX;

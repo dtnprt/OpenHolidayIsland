@@ -23,6 +23,9 @@ internal sealed unsafe class SdlHost : IDisposable
     private readonly StartOptions _options;
     private readonly KeyboardInput _keyboard = new();
     private readonly PointerInput _pointer = new();
+    private readonly GamepadInput _gamepad = new();
+    private SDL_Gamepad* _pad;
+    private (int X, int Y) _warped = (-1, -1);
     private readonly HashSet<string> _reported = [];
     private SDL_Window* _window;
     private SDL_Renderer* _renderer;
@@ -47,7 +50,7 @@ internal sealed unsafe class SdlHost : IDisposable
     public static int Run(StartOptions options)
     {
         SDL_SetAppMetadata(AppPaths.ApplicationName, "0.1", "openholidayisland");
-        if (!SDL_Init(SDL_InitFlags.SDL_INIT_VIDEO))
+        if (!SDL_Init(SDL_InitFlags.SDL_INIT_VIDEO | SDL_InitFlags.SDL_INIT_GAMEPAD))
         {
             Console.Error.WriteLine($"SDL konnte nicht gestartet werden: {SDL_GetError()}");
             return 1;
@@ -184,6 +187,25 @@ internal sealed unsafe class SdlHost : IDisposable
             if (!_running)
             {
                 break;
+            }
+
+            if (_pad != null)
+            {
+                Guard(() => _gamepad.Update(
+                    _ui,
+                    seconds,
+                    Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX),
+                    Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTY),
+                    Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTX),
+                    Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTY)));
+            }
+
+            if (_gamepad.Active && (_ui.MouseX, _ui.MouseY) != _warped)
+            {
+                // the pointer is the system's: put it where the controller has moved it
+                _warped = (_ui.MouseX, _ui.MouseY);
+                var factor = _view.Factor > 0 ? _view.Factor : 1;
+                SDL_WarpMouseInWindow(_window, (float)(((_warped.X + 0.5) * factor) / _densityX), (float)(((_warped.Y + 0.5) * factor) / _densityY));
             }
 
             Guard(() => _ui.Update(seconds));
@@ -365,11 +387,61 @@ internal sealed unsafe class SdlHost : IDisposable
                 }
 
                 break;
+            case SDL_EventType.SDL_EVENT_GAMEPAD_ADDED:
+                if (_pad == null)
+                {
+                    _pad = SDL_OpenGamepad(e.gdevice.which);
+                }
+
+                break;
+            case SDL_EventType.SDL_EVENT_GAMEPAD_REMOVED:
+                if (_pad != null && SDL_GetGamepadID(_pad) == e.gdevice.which)
+                {
+                    _gamepad.ReleaseAll(_ui);
+                    SDL_CloseGamepad(_pad);
+                    _pad = null;
+                }
+
+                break;
+            case SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+            case SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_UP:
+                if (PadKey((SDL_GamepadButton)e.gbutton.button) is { } pad)
+                {
+                    if (e.gbutton.down)
+                    {
+                        _gamepad.Press(_ui, pad);
+                    }
+                    else
+                    {
+                        _gamepad.Release(_ui, pad);
+                    }
+                }
+
+                break;
             case SDL_EventType.SDL_EVENT_TEXT_INPUT:
                 KeyboardInput.Text(_ui, e.text.GetText() ?? string.Empty);
                 break;
         }
     }
+
+    private static PadButton? PadKey(SDL_GamepadButton button) => button switch
+    {
+        SDL_GamepadButton.SDL_GAMEPAD_BUTTON_SOUTH => PadButton.A,
+        SDL_GamepadButton.SDL_GAMEPAD_BUTTON_EAST => PadButton.B,
+        SDL_GamepadButton.SDL_GAMEPAD_BUTTON_WEST => PadButton.X,
+        SDL_GamepadButton.SDL_GAMEPAD_BUTTON_NORTH => PadButton.Y,
+        SDL_GamepadButton.SDL_GAMEPAD_BUTTON_LEFT_SHOULDER => PadButton.LeftShoulder,
+        SDL_GamepadButton.SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER => PadButton.RightShoulder,
+        SDL_GamepadButton.SDL_GAMEPAD_BUTTON_START => PadButton.Start,
+        SDL_GamepadButton.SDL_GAMEPAD_BUTTON_BACK => PadButton.Back,
+        SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_UP => PadButton.DPadUp,
+        SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_DOWN => PadButton.DPadDown,
+        SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_LEFT => PadButton.DPadLeft,
+        SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_RIGHT => PadButton.DPadRight,
+        _ => null,
+    };
+
+    private double Axis(SDL_GamepadAxis axis) => _pad == null ? 0 : SDL_GetGamepadAxis(_pad, axis) / 32767.0;
 
     private void HandleButton(SDL_MouseButtonEvent mouse)
     {
