@@ -70,6 +70,12 @@ public sealed class LegacyScenarioStateTests
 
         Assert.True(state.Insured);
         Assert.Equal(107, state.StartDay); // 16 April 1996, as in the scenario "Luxus"
+
+        // a saved game counts on: 393 is 27 January 1997 (saved in the original)
+        BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(file.Length - LegacyScenarioState.DayCounterFromEnd), 393);
+        Assert.Equal(393, LegacyScenarioState.TryRead(file)!.StartDay);
+        BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(file.Length - LegacyScenarioState.DayCounterFromEnd), 30_000);
+        Assert.Null(LegacyScenarioState.TryRead(file)!.StartDay);
     }
 
     [Fact]
@@ -99,6 +105,11 @@ public sealed class LegacyScenarioStateTests
         Assert.Equal(3, state.ScenarioNumber);
         Assert.Equal(1, state.DifficultyLevel);
         Assert.Equal(4_000_000, state.MaxDebt);
+        Assert.Null(state.Opponents);
+
+        file[limit - 24] = 7; // DS:1478 and the number of players behind it
+        file[limit - 23] = 8;
+        Assert.Equal(7, LegacyScenarioState.TryRead(file)!.Opponents);
 
         BinaryPrimitives.WriteInt16LittleEndian(file.AsSpan(0x9fabc), 7);
         BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(limit), 0);

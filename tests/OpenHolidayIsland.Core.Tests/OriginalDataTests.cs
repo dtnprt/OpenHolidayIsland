@@ -368,6 +368,11 @@ public sealed class OriginalDataTests
         var stored = session.Scenario.State!;
         Assert.Equal(3, stored.ScenarioNumber);
         Assert.Equal(2_000_000, stored.MaxDebt);
+        foreach (var scenario in installation.EnumerateScenarios())
+        {
+            var file = GameSession.Start(root, scenario).Scenario.State!;
+            Assert.Equal(ScenarioDefinition.Find(scenario)?.Opponents, file.Opponents);
+        }
 
         var started = new GameState(session, rules);
         Assert.Equal(started.MaxDebt / 2, started.Money);

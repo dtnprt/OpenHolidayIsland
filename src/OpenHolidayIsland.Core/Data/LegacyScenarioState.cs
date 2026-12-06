@@ -35,10 +35,12 @@ public sealed class LegacyScenarioState
     public const int MenuRows = 20;
 
     private const int ConstructionSize = 0xd;
+    private const int LastDay = 22_281; // the counter runs on over the years: 31 December 2056, the end of the standard game
     private const int ViewOriginOffset = 0x9ed43; // DS:5530/5532 behind DS:552C (word) and DS:552E (byte)
     private const int DifficultyOffset = 0x9fabc; // DS:008C, word
     private const int ScenarioOffset = 0x9fad1; // DS:006E, byte
     private const int MaxDebtAfterConstructions = 25; // in the parameters behind the lists (1010:0D4C)
+    private const int OpponentsAfterConstructions = 1; // DS:1478, first field of those parameters behind a byte
     private const int StepAfterConstructions = 827; // DS:4A84 behind the list of sites; DS:4A88 (day) just before it
     private const int StatisticsAfterStep = 0x68;
     private const int StatisticFields = 12;
@@ -89,7 +91,7 @@ public sealed class LegacyScenarioState
     /// <summary>The disaster insurance is switched on (<c>DS:0072</c>, the byte in front of the island list).</summary>
     public bool Insured { get; }
 
-    /// <summary>Day of 1996 the file was saved on (1 = 1 January); null if the value is not plausible.</summary>
+    /// <summary>Day the file was saved on, counted from 1 January 1996 = 1 (a saved game goes past 366); null if not plausible.</summary>
     public int? StartDay { get; }
 
     public IReadOnlyList<LegacyBuildingState> Buildings { get; }
@@ -127,6 +129,12 @@ public sealed class LegacyScenarioState
     /// yearly rises. Null if not plausible.
     /// </summary>
     public long? MaxDebt { get; private init; }
+
+    /// <summary>
+    /// Number of computer players (<c>DS:1478</c>, the second byte behind the construction sites): the shipped
+    /// scenarios hold their fixed number, a saved standard game the chosen one. Null if not plausible.
+    /// </summary>
+    public int? Opponents { get; private init; }
 
     /// <summary>Null when the file does not have the original's layout (every record must match the type grid).</summary>
     public static LegacyScenarioState? TryRead(ReadOnlySpan<byte> file)
@@ -172,17 +180,21 @@ public sealed class LegacyScenarioState
         {
             ScenarioNumber = file[ScenarioOffset],
             DifficultyLevel = difficulty is >= 0 and <= 2 ? difficulty : null,
-            MaxDebt = ReadMaxDebt(file[..accounts], position),
+            MaxDebt = ReadParameters(file[..accounts], position, out var opponents),
+            Opponents = opponents,
         };
     }
 
-    private static long? ReadMaxDebt(ReadOnlySpan<byte> file, int position)
+    private static long? ReadParameters(ReadOnlySpan<byte> file, int position, out int? opponents)
     {
+        opponents = null;
         if (!TrySkip(file, ref position, ConstructionSize, file.Length) || position + MaxDebtAfterConstructions + 4 > file.Length)
         {
             return null;
         }
 
+        int count = file[position + OpponentsAfterConstructions];
+        opponents = count <= Owners - 1 && file[position + OpponentsAfterConstructions + 1] == count + 1 ? count : null;
         var debt = BinaryPrimitives.ReadInt32LittleEndian(file[(position + MaxDebtAfterConstructions)..]);
         return debt > 0 ? debt : null;
     }
@@ -225,7 +237,7 @@ public sealed class LegacyScenarioState
     private static int? ReadDay(ReadOnlySpan<byte> file)
     {
         var day = BinaryPrimitives.ReadInt32LittleEndian(file[(file.Length - DayCounterFromEnd)..]);
-        return day is >= 1 and <= 366 ? day : null;
+        return day is >= 1 and <= LastDay ? day : null;
     }
 
     // Behind the building lists follows the list of construction sites and, a fixed distance after it, the

@@ -96,10 +96,10 @@ public sealed partial class GameState
         }
 
         Date = _session.Scenario.State?.StartDay is { } day ? new DateOnly(1995, 12, 31).AddDays(day) : new DateOnly(1995, 12, 31);
-        StartedFromFile = Date.Year == 1996;
+        StartedFromFile = _session.Scenario.State?.StartDay is not null;
         ScanBuildings();
         ApplyScenarioState();
-        StartOpponents(opponents ?? Goal.Opponents, seed);
+        StartOpponents(opponents ?? saved?.Opponents ?? Goal.Opponents, seed);
         ScheduleEvents();
         RecordHistory();
     }
