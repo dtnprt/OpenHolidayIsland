@@ -2,8 +2,8 @@ using OpenHolidayIsland.Core.World;
 
 namespace OpenHolidayIsland.Core.Graphics;
 
-/// <summary>A sprite placed in world pixel space (before camera translation).</summary>
-public readonly record struct DrawItem(RgbaImage Image, int X, int Y);
+/// <summary>A sprite placed in world pixel space (before camera translation); <paramref name="Tint"/> multiplies its colours.</summary>
+public readonly record struct DrawItem(RgbaImage Image, int X, int Y, (float R, float G, float B, float A)? Tint = null);
 
 /// <summary>
 /// Turns the map layers into a back-to-front list of sprites. Frontend independent: the
@@ -278,6 +278,9 @@ public sealed class IsoMapRenderer
     /// <summary>Draw the coloured plot borders of land owners (layer 5 holds the owner 1..8).</summary>
     public bool ShowOwnership { get; set; }
 
+    /// <summary>A colour for the building on a map cell, or null to draw it as it is (colour layers of the modern interface).</summary>
+    public Func<int, int, (float R, float G, float B, float A)?>? BuildingTint { get; set; }
+
     /// <summary>The moving figures to draw over the map (whales, oil slicks, ...); null = none.</summary>
     public IReadOnlyList<Simulation.Figure>? Figures { get; set; }
 
@@ -510,7 +513,8 @@ public sealed class IsoMapRenderer
             yield return (new DrawItem(
                 _atlases.GetSprite(type.AtlasId, piece),
                 wx + piece.OffsetX,
-                wy - ((baseLevel * HeightStep) + piece.LiftY)), false);
+                wy - ((baseLevel * HeightStep) + piece.LiftY),
+                BuildingTint?.Invoke(row, col)), false);
         }
     }
 

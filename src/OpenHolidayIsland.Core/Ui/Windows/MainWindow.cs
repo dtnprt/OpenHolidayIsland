@@ -45,7 +45,7 @@ public sealed partial class MainWindow : UiWindow
 
     private readonly GameState _state;
     private RgbaImage? _layer;
-    private (int X, int Y, double Zoom, bool Owner, int Figures)? _layerKey;
+    private (int X, int Y, double Zoom, bool Owner, int Figures, MapLayer Layer, DateOnly Day)? _layerKey;
     private readonly IsoMapRenderer _renderer;
     private readonly List<(int Row, int Col, string Text, double Left)> _popups = [];
     private (int Row, int Col) _lastPainted = (-1, -1);
@@ -583,7 +583,10 @@ public sealed partial class MainWindow : UiWindow
         // is drawn in display pixels, so that no map pixel is enlarged unevenly.
         var detail = Zoom == Math.Floor(Zoom) && canvas.Scale == Math.Floor(canvas.Scale) ? 1 : canvas.Scale;
         // The figures are drawn into the layer (buildings in front hide them), so it follows their ticks.
-        var key = (vx, vy, Zoom, Ui.Settings.Border == BorderMode.Owner, _state.Figures.Count > 0 ? _state.FigureTick : 0);
+        // A colour layer tints the buildings themselves; its values change with the days.
+        var tinted = Modern && Layer is not (MapLayer.None or MapLayer.Location);
+        var key = (vx, vy, Zoom, Ui.Settings.Border == BorderMode.Owner, _state.Figures.Count > 0 ? _state.FigureTick : 0,
+            tinted ? Layer : MapLayer.None, tinted ? _state.Date : default);
         var (width, height) = (UiCanvas.ToPixels(area.Width, detail), UiCanvas.ToPixels(area.Height, detail));
         if (_layer is null || _layer.Width != width || _layer.Height != height)
         {
@@ -594,6 +597,7 @@ public sealed partial class MainWindow : UiWindow
         if (_layerKey != key)
         {
             _renderer.ShowOwnership = key.Item4;
+            _renderer.BuildingTint = tinted ? LayerTint : null;
             var items = _renderer.Collect(vx, vy, (int)Math.Ceiling(area.Width / Zoom), (int)Math.Ceiling(area.Height / Zoom));
             DrawLayer(new UiCanvas(_layer, detail), area, items, vx, vy);
             _layerKey = key;
@@ -621,7 +625,7 @@ public sealed partial class MainWindow : UiWindow
             strip.Fill(0, 0, area.Width, area.Height, new UiColor(59, 143, 215)); // open sea beyond the map edge
             foreach (var item in items)
             {
-                strip.DrawZoomed(item.Image, item.X, item.Y, vx, vy, zoom);
+                strip.DrawZoomed(item.Image, item.X, item.Y, vx, vy, zoom, item.Tint);
             }
         });
     }

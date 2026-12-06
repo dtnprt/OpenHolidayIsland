@@ -17,7 +17,10 @@ public enum MapLayer
 public sealed partial class MainWindow
 {
     private const int LayerAlpha = 150;
-    private const int ForeignAlpha = 120;
+
+    // How strongly a building takes the colour of its value, and how dark the buildings of others become.
+    private const float TintStrength = 0.65f;
+    private const float ForeignShade = 0.5f;
 
     private static readonly (MapLayer Layer, string Name, string Help)[] Layers =
     [
@@ -77,30 +80,32 @@ public sealed partial class MainWindow
 
     private void PaintLayer(UiCanvas canvas, int vx, int vy)
     {
+        // The other layers colour the buildings as they are drawn (LayerTint), so that tall ones are coloured whole.
         if (Layer == MapLayer.Location)
         {
             PaintLocationLayer(canvas, vx, vy);
-            return;
         }
+    }
 
-        // The player's buildings in colour, everybody else's dimmed: their figures are not the player's business.
-        foreach (var building in _state.EnumerateBuildings())
+    /// <summary>
+    /// The colour of a building on a cell: the player's in the colour of their value, everybody else's darkened, as their
+    /// figures are not the player's business. Palms, holiday makers and empty cells stay as they are.
+    /// </summary>
+    private (float R, float G, float B, float A)? LayerTint(int row, int col)
+    {
+        if (_state.BuildingAt(row, col) is not { } building)
         {
-            var info = building.Info;
-            if (Footprint(vx, vy, building.Row, building.Col, info.Rows, info.Cols) is not { } corners)
-            {
-                continue;
-            }
-
-            if (building.Owner == GameState.PlayerOwner)
-            {
-                canvas.Polygon(corners, LayerColor(LayerValue(building)), LayerAlpha);
-            }
-            else
-            {
-                canvas.Polygon(corners, Theme.Panel, ForeignAlpha);
-            }
+            return null;
         }
+
+        if (building.Owner != GameState.PlayerOwner)
+        {
+            return (ForeignShade, ForeignShade, ForeignShade, 1f);
+        }
+
+        var color = LayerColor(LayerValue(building));
+        static float Mix(byte channel) => 1f - TintStrength + (TintStrength * channel / 255f);
+        return (Mix(color.R), Mix(color.G), Mix(color.B), 1f);
     }
 
     /// <summary>The location value of every land cell in view (neutral 127 is the middle of the scale).</summary>
