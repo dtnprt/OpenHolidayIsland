@@ -413,8 +413,10 @@ public sealed partial class GameUi
     {
         var (session, tables, rules) = LoadSession(scenarioPath);
         Begin(new GameState(session, rules, difficulty: difficulty), tables);
+        // The original shows the goal only in the start window and goes straight into the game (seen in the XP VM);
+        // the modern interface repeats it once the map is there.
         var goal = State!.Goal;
-        if (goal.Description.Length > 0)
+        if (Settings.Modern && goal.Description.Length > 0)
         {
             Open<MessageWindow>(() => new MessageWindow(this)).Show(goal.Title, goal.Description);
         }

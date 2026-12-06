@@ -667,4 +667,33 @@ public sealed class OriginalDataTests
         pointer.Wheel(ui, 320, 240, 0, -0.5, control: true, shift: false);
         Assert.Equal(1, main.Zoom);
     }
+
+    [Fact]
+    public void Only_the_modern_interface_repeats_the_goal_when_a_scenario_starts()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var saves = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        try
+        {
+            var ui = new GameUi(root, saves);
+            var scenario = ui.Installation.EnumerateScenarios()[0];
+            ui.Settings.Modern = false;
+            ui.StartScenario(scenario);
+            Assert.False(ui.IsOpen<MessageWindow>()); // the original goes straight into the game
+            ui.Settings.Modern = true;
+            ui.StartScenario(scenario);
+            Assert.True(ui.IsOpen<MessageWindow>());
+        }
+        finally
+        {
+            if (Directory.Exists(saves))
+            {
+                Directory.Delete(saves, true);
+            }
+        }
+    }
 }
