@@ -1,3 +1,4 @@
+using OpenHolidayIsland.Core.Graphics;
 using OpenHolidayIsland.Core.Simulation;
 using OpenHolidayIsland.Core.Ui.Modern;
 using OpenHolidayIsland.Core.World;
@@ -304,11 +305,75 @@ public sealed partial class MainWindow
     private void PaintZoomButtons(UiCanvas canvas)
     {
         var free = FreeArea(Ui);
-        var panel = new UiRect(Ui.Settings.Toolbar == ToolbarSide.Right ? free.Right - 38 : Width - 44, free.Bottom - 100, 36, 94);
+        var panel = new UiRect(Ui.Settings.Toolbar == ToolbarSide.Right ? free.Right - 38 : Width - 44, free.Bottom - 164, 36, 158);
         Hud(canvas, panel);
         ModernButton(canvas, new UiRect(panel.X + 4, panel.Y + 4, 28, 28), "+", () => ZoomBy(1), flat: true, help: "Vergrößern (+, Strg+Rad)");
         ModernButton(canvas, new UiRect(panel.X + 4, panel.Y + 33, 28, 28), "1:1", () => SetZoom(Ui.MapEnlargement), flat: Zoom != Ui.MapEnlargement, help: "Normalgröße (0)");
         ModernButton(canvas, new UiRect(panel.X + 4, panel.Y + 62, 28, 28), "−", () => ZoomBy(-1), flat: true, help: "Verkleinern (-, Strg+Rad)");
+        canvas.Round(new UiRect(panel.X + 8, panel.Y + 95, 20, 1), 0, Theme.White, 40);
+        var left = new UiRect(panel.X + 4, panel.Y + 97, 28, 28);
+        var right = new UiRect(panel.X + 4, panel.Y + 126, 28, 28);
+        ModernButton(canvas, left, string.Empty, () => Rotate(-1), flat: true, help: "Karte links herum drehen (Q)");
+        ModernButton(canvas, right, string.Empty, () => Rotate(1), flat: true, help: "Karte rechts herum drehen (E)");
+        canvas.DrawSharp(RotateIcon(canvas.ToPixels(IconSize), clockwise: false), left.X + ((left.Width - IconSize) / 2), left.Y + ((left.Height - IconSize) / 2));
+        canvas.DrawSharp(RotateIcon(canvas.ToPixels(IconSize), clockwise: true), right.X + ((right.Width - IconSize) / 2), right.Y + ((right.Height - IconSize) / 2));
+    }
+
+    private const int IconSize = 20;
+
+    private readonly Dictionary<(int Size, bool Clockwise), RgbaImage> _rotateIcons = [];
+
+    /// <summary>
+    /// A turning arrow drawn smooth in display pixels (the font has no such sign): three quarters of a ring with a
+    /// filled head, open at the top; clockwise or mirrored.
+    /// </summary>
+    private RgbaImage RotateIcon(int size, bool clockwise)
+    {
+        if (_rotateIcons.TryGetValue((size, clockwise), out var cached))
+        {
+            return cached;
+        }
+
+        const int samples = 4;
+        const double start = 40, end = 300; // degrees, clockwise from the top
+        double c = size / 2.0, radius = size * 0.30, half = size * 0.065, head = size * 0.24, wing = size * 0.17;
+        var rad = end * Math.PI / 180;
+        double bx = c + (radius * Math.Sin(rad)), by = c - (radius * Math.Cos(rad));
+        double tx = Math.Cos(rad), ty = Math.Sin(rad); // the way the ring runs on
+        double nx = Math.Sin(rad), ny = -Math.Cos(rad); // outwards
+        (double X, double Y) tip = (bx + (tx * head), by + (ty * head));
+        (double X, double Y) a = (bx + (nx * wing), by + (ny * wing));
+        (double X, double Y) b = (bx - (nx * wing), by - (ny * wing));
+        static double Side((double X, double Y) p, (double X, double Y) q, double x, double y) => ((q.X - p.X) * (y - p.Y)) - ((q.Y - p.Y) * (x - p.X));
+
+        var image = new RgbaImage(size, size);
+        for (var py = 0; py < size; py++)
+        {
+            for (var px = 0; px < size; px++)
+            {
+                var hits = 0;
+                for (var sy = 0; sy < samples; sy++)
+                {
+                    for (var sx = 0; sx < samples; sx++)
+                    {
+                        var x = px + ((sx + 0.5) / samples);
+                        var y = py + ((sy + 0.5) / samples);
+                        var mx = clockwise ? x : size - x; // the other way round is the mirror image
+                        double dx = mx - c, dy = y - c;
+                        var angle = (Math.Atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
+                        var ring = Math.Abs(Math.Sqrt((dx * dx) + (dy * dy)) - radius) <= half && angle >= start && angle <= end;
+                        double s1 = Side(a, tip, mx, y), s2 = Side(tip, b, mx, y), s3 = Side(b, a, mx, y);
+                        var arrow = (s1 >= 0 && s2 >= 0 && s3 >= 0) || (s1 <= 0 && s2 <= 0 && s3 <= 0);
+                        hits += ring || arrow ? 1 : 0;
+                    }
+                }
+
+                image.SetPixel(px, py, 255, 255, 255, (byte)(hits * 255 / (samples * samples)));
+            }
+        }
+
+        _rotateIcons[(size, clockwise)] = image;
+        return image;
     }
 
     private void PaintNotices(UiCanvas canvas)
