@@ -39,11 +39,6 @@ public sealed partial class GameState
     private const int MaxBoats = 5;
     private const int HarborReach = 24;
 
-    private const int CarFirstFrame = 0x9b;
-    private const int CarTicksPerCell = 8;
-    private const int CarReach = 30;
-    private const int MaxCarsPerBusiness = 4;
-    private static readonly int[] CarBusinessTypes = [0x1a, 0x0a, 0x1b];
     private const int ShipFirstFrame = 0x133;
     private const int ShipDistance = 22;
     private const int ShipWait = 150;
@@ -99,6 +94,7 @@ public sealed partial class GameState
 
                     break;
                 case >= FigureKind.Car1 and <= FigureKind.Car6:
+                    MoveCar(figure);
                     MoveCar(figure);
                     break;
                 case >= FigureKind.Ship1 and <= FigureKind.Ship3:
@@ -573,124 +569,5 @@ public sealed partial class GameState
 
         Place(ship);
         return true;
-    }
-
-    private bool CarFree(int row, int col) =>
-        IsRoad(row, col) && !_figures.Any(f => f.Kind is >= FigureKind.Car1 and <= FigureKind.Car6 && f.Row == row && f.Col == col);
-
-    /// <summary>
-    /// The vehicles of a business follow its utilisation, one for every twenty percent (seg2:15dd): more
-    /// are put on a road close to it, fewer are taken away.
-    /// </summary>
-    private void AdjustCars()
-    {
-        foreach (var b in _buildings.Values.Where(b => CarBusinessTypes.Contains(b.Type) &&
-                     Math.Abs(b.Row - FigureFocus.Row) + Math.Abs(b.Col - FigureFocus.Col) < CarReach).ToList())
-        {
-            var own = _figures.Where(f => f.Kind is >= FigureKind.Car1 and <= FigureKind.Car6 && f.GoalRow == b.Row && f.GoalCol == b.Col).ToList();
-            var wanted = Math.Clamp((b.Utilisation - 1) / 20, 0, MaxCarsPerBusiness);
-            if (own.Count < wanted || (own.Count == 0 && wanted > 0))
-            {
-                AddCar(b);
-            }
-            else if (own.Count > wanted + 1)
-            {
-                _figures.Remove(own[^1]);
-            }
-        }
-    }
-
-    private void AddCar(PlacedBuilding home)
-    {
-        for (var r = 1; r <= 10; r++)
-        {
-            for (var row = home.Row - r; row <= home.Row + 1 + r; row++)
-            {
-                for (var col = home.Col - r; col <= home.Col + 1 + r; col++)
-                {
-                    if (Math.Max(Math.Abs(row - home.Row - 0.5), Math.Abs(col - home.Col - 0.5)) < r || !CarFree(row, col))
-                    {
-                        continue;
-                    }
-
-                    var car = new Figure
-                    {
-                        Kind = FigureKind.Car1 + _figureRandom.Next(6),
-                        Row = row,
-                        Col = col,
-                        X = row,
-                        Y = col,
-                        GoalRow = home.Row,
-                        GoalCol = home.Col,
-                        Centered = true,
-                        Direction = -1,
-                    };
-                    ChooseCarWay(car);
-                    _figures.Add(car);
-                    return;
-                }
-            }
-        }
-    }
-
-    /// <summary>The next road cell: straight on when possible, a turn otherwise, back only at a dead end.</summary>
-    private void ChooseCarWay(Figure car)
-    {
-        int[] straightFirst = car.Direction < 0 ? [0, 2, 4, 6] : [car.Direction, (car.Direction + 2) % 8, (car.Direction + 6) % 8];
-        var options = straightFirst.Where(d => IsRoad(car.Row + Steps[d].Row, car.Col + Steps[d].Col)).ToList();
-        if (options.Count == 0 && car.Direction >= 0)
-        {
-            var back = (car.Direction + 4) % 8;
-            if (IsRoad(car.Row + Steps[back].Row, car.Col + Steps[back].Col))
-            {
-                options.Add(back);
-            }
-        }
-
-        if (options.Count == 0)
-        {
-            car.Phase = 0;
-            return;
-        }
-
-        car.Direction = options.Contains(car.Direction) && _figureRandom.Next(4) != 0 ? car.Direction : options[_figureRandom.Next(options.Count)];
-        car.Phase = 1;
-        car.Step = 0;
-        car.Frame = CarFirstFrame + ((car.Kind - FigureKind.Car1) * 8) + car.Direction;
-    }
-
-    private void MoveCar(Figure car)
-    {
-        if (car.Phase == 0)
-        {
-            if (_figureRandom.Next(10) == 0)
-            {
-                ChooseCarWay(car);
-            }
-
-            return;
-        }
-
-        var (dr, dc) = Steps[car.Direction];
-        var target = (Row: car.Row + dr, Col: car.Col + dc);
-        if (car.Step == 0 && _figures.Any(f => f != car && f.Kind is >= FigureKind.Car1 and <= FigureKind.Car6 && f.Row == target.Row && f.Col == target.Col))
-        {
-            return;
-        }
-
-        if (++car.Step >= CarTicksPerCell)
-        {
-            car.Row = target.Row;
-            car.Col = target.Col;
-            car.X = car.Row;
-            car.Y = car.Col;
-            car.OffsetX = car.OffsetY = 0;
-            ChooseCarWay(car);
-            return;
-        }
-
-        var fraction = (double)car.Step / CarTicksPerCell;
-        car.OffsetX = (int)Math.Round(32 * fraction * (dr - dc));
-        car.OffsetY = (int)Math.Round(16 * fraction * (dr + dc));
     }
 }
