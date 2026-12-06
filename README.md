@@ -68,6 +68,8 @@ Die Pakete unter `dist/` enthalten die .NET-Laufzeit und SDL3, aber keine Spield
 | 1 / 2 / 3 | Spielgeschwindigkeit |
 | F / M / G / B / O | Finanzen / Übersichtskarte / Gebäudeübersicht / Baumenü / Optionen |
 | R / X / I | Straße / Abreißen / Information |
+| L | Farbebene wechseln: Auslastung, Zustand, Anschluss, Lage (nur moderne Oberfläche) |
+| P, Kennzahl „Probleme“ | Problemliste „Was läuft schief?“, Klick springt hin (nur moderne Oberfläche) |
 | F5 | Schnellspeichern |
 | F11, Alt+Enter | Vollbild ein/aus (bleibt gespeichert; auch in den Optionen der neuen Oberfläche) |
 | Optionen → „Währung“ | Holiday-Credits (Zeichen: H mit zwei Strichen, nur moderne Oberfläche) oder DM |
