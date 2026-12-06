@@ -354,6 +354,32 @@ public sealed class OriginalDataTests
     }
 
     [Fact]
+    public void A_resumed_game_keeps_the_accounts_and_the_goal_of_its_file()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var installation = GameDataInstallation.Open(root);
+        var tables = Graphics.GraphicsTables.Load(installation);
+        var session = GameSession.Start(root, "SZENARIO/KOENIG.HIS");
+        var rules = GameRules.Load(installation, tables, session.BuildingCatalog);
+        var stored = session.Scenario.State!;
+        Assert.Equal(3, stored.ScenarioNumber);
+        Assert.Equal(2_000_000, stored.MaxDebt);
+
+        var started = new GameState(session, rules);
+        Assert.Equal(started.MaxDebt / 2, started.Money);
+
+        var resumed = new GameState(GameSession.Start(root, "SZENARIO/KOENIG.HIS"), rules, resume: true);
+        Assert.Equal(stored.OwnerStates[0].Money * 10, resumed.Money);
+        Assert.Equal(stored.OwnerStates[0].Loan * 10, resumed.Loan);
+        Assert.Equal(20_000_000, resumed.MaxDebt);
+        Assert.Equal(3, resumed.Goal.Scenario?.Number);
+    }
+
+    [Fact]
     public void The_modern_interface_shows_the_years_thirty_years_later()
     {
         if (Install() is not { } root)

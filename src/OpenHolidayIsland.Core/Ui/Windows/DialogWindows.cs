@@ -174,6 +174,12 @@ public sealed partial class FileWindow : UiWindow
             return;
         }
 
+        if (GameUi.IsOriginalSave(file))
+        {
+            Ui.ShowMessage("Spielstände des Originals werden hier nicht gelöscht.");
+            return;
+        }
+
         if (!Doomed)
         {
             _doomed = file;

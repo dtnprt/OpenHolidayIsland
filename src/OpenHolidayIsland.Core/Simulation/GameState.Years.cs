@@ -51,6 +51,18 @@ public sealed partial class GameState
         Loan = MaxDebt / 2;
     }
 
+    /// <summary>A saved game keeps the player's cash, loan and credit limit (in currency units in the file).</summary>
+    private void ResumeAccounts(Data.LegacyScenarioState saved)
+    {
+        var player = saved.OwnerStates[PlayerOwner - 1];
+        Money = player.Money * Economy.CurrencyFactor;
+        Loan = player.Loan * Economy.CurrencyFactor;
+        if (saved.MaxDebt is { } limit)
+        {
+            MaxDebt = limit * Economy.CurrencyFactor;
+        }
+    }
+
     /// <summary>
     /// Takes over what a scenario file says about its buildings (condition, rent or turnover, stars) and about
     /// the owners (advertising, reputation). The player's cash and loan are set by the difficulty instead, as

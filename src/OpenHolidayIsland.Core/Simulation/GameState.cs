@@ -76,14 +76,25 @@ public sealed partial class GameState
     private readonly List<HistoryPoint> _history = [];
     private readonly Random _random;
 
-    public GameState(GameSession session, GameRules rules, int seed = 1996, ScenarioGoal? goal = null, Difficulty difficulty = Difficulty.Easy, int? opponents = null)
+    /// <param name="resume">
+    /// The file is a game saved by the original (from its <c>MAPS</c> folder): goal, difficulty, cash, loan and
+    /// credit limit come from the file instead of being set up as at the start of a scenario.
+    /// </param>
+    public GameState(GameSession session, GameRules rules, int seed = 1996, ScenarioGoal? goal = null, Difficulty difficulty = Difficulty.Easy, int? opponents = null, bool resume = false)
     {
+        ArgumentNullException.ThrowIfNull(session);
         _session = session;
         Rules = rules;
         _random = new Random(seed);
-        Goal = goal ?? ScenarioGoal.For(session.Installation, session.ScenarioPath);
+        var saved = resume ? session.Scenario.State : null;
+        Goal = goal ?? ScenarioGoal.For(session.Installation, session.ScenarioPath, saved?.ScenarioNumber ?? 0);
         MapChanged += () => _islandCache = null;
-        StartAccounts(difficulty);
+        StartAccounts(saved?.DifficultyLevel is { } level ? (Difficulty)level : difficulty);
+        if (saved is not null)
+        {
+            ResumeAccounts(saved);
+        }
+
         Date = _session.Scenario.State?.StartDay is { } day ? new DateOnly(1995, 12, 31).AddDays(day) : new DateOnly(1995, 12, 31);
         StartedFromFile = Date.Year == 1996;
         ScanBuildings();

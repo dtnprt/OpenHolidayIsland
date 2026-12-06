@@ -95,10 +95,16 @@ public sealed record ScenarioGoal(GoalKind Kind, string Title, string Descriptio
     /// <summary>Number of computer players of the scenario (1010:1984).</summary>
     public int Opponents => Scenario?.Opponents ?? 0;
 
-    public static ScenarioGoal For(GameDataInstallation installation, string scenarioPath)
+    /// <summary>
+    /// The goal of a file. A saved game is not named after its scenario, so <paramref name="number"/> (the
+    /// file's <c>DS:006E</c>) decides when the name is unknown.
+    /// </summary>
+    public static ScenarioGoal For(GameDataInstallation installation, string scenarioPath, int number = 0)
     {
         ArgumentNullException.ThrowIfNull(installation);
-        if (ScenarioDefinition.Find(scenarioPath) is not { } d)
+        var definition = ScenarioDefinition.Find(scenarioPath)
+            ?? (number > 0 ? ScenarioDefinition.All.FirstOrDefault(d => d.Number == number) : null);
+        if (definition is not { } d)
         {
             return Standard with { Title = Path.GetFileNameWithoutExtension(scenarioPath.Replace('\\', '/')) };
         }

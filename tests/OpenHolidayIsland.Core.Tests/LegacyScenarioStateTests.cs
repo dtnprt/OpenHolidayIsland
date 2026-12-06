@@ -88,6 +88,26 @@ public sealed class LegacyScenarioStateTests
     }
 
     [Fact]
+    public void Scenario_number_difficulty_and_credit_limit_are_read_for_saved_games()
+    {
+        var file = File(padding: 2000);
+        file[0x9fad1] = 3; // DS:006E, Monopolus
+        BinaryPrimitives.WriteInt16LittleEndian(file.AsSpan(0x9fabc), 1); // DS:008C, medium
+        var limit = LegacyScenarioState.ListOffset + 8 + 0x2c + 0x1b + 25; // behind the empty list of sites
+        BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(limit), 4_000_000);
+        var state = LegacyScenarioState.TryRead(file)!;
+        Assert.Equal(3, state.ScenarioNumber);
+        Assert.Equal(1, state.DifficultyLevel);
+        Assert.Equal(4_000_000, state.MaxDebt);
+
+        BinaryPrimitives.WriteInt16LittleEndian(file.AsSpan(0x9fabc), 7);
+        BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(limit), 0);
+        state = LegacyScenarioState.TryRead(file)!;
+        Assert.Null(state.DifficultyLevel);
+        Assert.Null(state.MaxDebt);
+    }
+
+    [Fact]
     public void The_month_step_and_the_sums_of_the_month_follow_the_list_of_sites()
     {
         var file = File(padding: 2000);

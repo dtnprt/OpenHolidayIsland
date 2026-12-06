@@ -36,6 +36,9 @@ public sealed class LegacyScenarioState
 
     private const int ConstructionSize = 0xd;
     private const int ViewOriginOffset = 0x9ed43; // DS:5530/5532 behind DS:552C (word) and DS:552E (byte)
+    private const int DifficultyOffset = 0x9fabc; // DS:008C, word
+    private const int ScenarioOffset = 0x9fad1; // DS:006E, byte
+    private const int MaxDebtAfterConstructions = 25; // in the parameters behind the lists (1010:0D4C)
     private const int StepAfterConstructions = 827; // DS:4A84 behind the list of sites; DS:4A88 (day) just before it
     private const int StatisticsAfterStep = 0x68;
     private const int StatisticFields = 12;
@@ -112,6 +115,19 @@ public sealed class LegacyScenarioState
     /// <summary>Index 0 is the player.</summary>
     public IReadOnlyList<LegacyOwnerState> OwnerStates { get; }
 
+    /// <summary>The original's scenario number (<c>DS:006E</c>): 0 standard game, 1..6 scenarios, 8..13 expansion.</summary>
+    public int ScenarioNumber { get; private init; }
+
+    /// <summary>Difficulty (<c>DS:008C</c>): 0 easy, 1 medium, 2 hard; null if not plausible.</summary>
+    public int? DifficultyLevel { get; private init; }
+
+    /// <summary>
+    /// The credit limit in currency units (parameters behind the lists, 25 bytes after the construction sites):
+    /// the shipped files hold the base of <c>MODATYP.DAT</c>, a saved game the limit of its difficulty after the
+    /// yearly rises. Null if not plausible.
+    /// </summary>
+    public long? MaxDebt { get; private init; }
+
     /// <summary>Null when the file does not have the original's layout (every record must match the type grid).</summary>
     public static LegacyScenarioState? TryRead(ReadOnlySpan<byte> file)
     {
@@ -151,7 +167,24 @@ public sealed class LegacyScenarioState
         }
 
         var (step, statistics) = ReadMonth(file[..accounts], position);
-        return new LegacyScenarioState(buildings, owners, TryReadMenu(file[..accounts], position), file[ListOffset - 1] != 0, ReadDay(file), step, statistics, ReadViewOrigin(file));
+        int difficulty = BinaryPrimitives.ReadInt16LittleEndian(file[DifficultyOffset..]);
+        return new LegacyScenarioState(buildings, owners, TryReadMenu(file[..accounts], position), file[ListOffset - 1] != 0, ReadDay(file), step, statistics, ReadViewOrigin(file))
+        {
+            ScenarioNumber = file[ScenarioOffset],
+            DifficultyLevel = difficulty is >= 0 and <= 2 ? difficulty : null,
+            MaxDebt = ReadMaxDebt(file[..accounts], position),
+        };
+    }
+
+    private static long? ReadMaxDebt(ReadOnlySpan<byte> file, int position)
+    {
+        if (!TrySkip(file, ref position, ConstructionSize, file.Length) || position + MaxDebtAfterConstructions + 4 > file.Length)
+        {
+            return null;
+        }
+
+        var debt = BinaryPrimitives.ReadInt32LittleEndian(file[(position + MaxDebtAfterConstructions)..]);
+        return debt > 0 ? debt : null;
     }
 
     private static (int Row, int Col)? ReadViewOrigin(ReadOnlySpan<byte> file)

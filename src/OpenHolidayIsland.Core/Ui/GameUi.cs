@@ -439,6 +439,15 @@ public sealed partial class GameUi
 
     public void LoadGame(string file)
     {
+        if (IsOriginalSave(file))
+        {
+            var relative = Path.GetRelativePath(Installation.Files.RootPath, file).Replace('\\', '/');
+            var (original, originalTables, originalRules) = LoadSession(relative);
+            Begin(new GameState(original, originalRules, resume: true), originalTables);
+            ShowMessage("Spielstand des Originals geladen.");
+            return;
+        }
+
         SaveData data;
         using (var stream = File.OpenRead(file))
         {
@@ -469,10 +478,24 @@ public sealed partial class GameUi
         return path;
     }
 
-    public IReadOnlyList<string> SaveFiles() =>
-        Directory.Exists(SaveDirectory)
-            ? Directory.GetFiles(SaveDirectory, "*.ohsave").OrderByDescending(File.GetLastWriteTimeUtc).ToList()
-            : [];
+    /// <summary>Our saves and the original's (its <c>MAPS</c> folder without the tutorial), newest first, as full paths.</summary>
+    public IReadOnlyList<string> SaveFiles()
+    {
+        var files = Directory.Exists(SaveDirectory) ? Directory.GetFiles(SaveDirectory, "*.ohsave").ToList() : [];
+        var maps = Installation.RootPrefix + "MAPS";
+        if (Installation.Files.DirectoryExists(maps))
+        {
+            files.AddRange(Installation.Files.EnumerateFiles(maps, ".MAP")
+                .Where(f => !Path.GetFileName(f).Equals("TUTORIAL.MAP", StringComparison.OrdinalIgnoreCase))
+                .Select(f => Path.Combine(Installation.Files.RootPath, f)));
+        }
+
+        return files.OrderByDescending(File.GetLastWriteTimeUtc).ToList();
+    }
+
+    /// <summary>A game saved by the original (a <c>.MAP</c> of its <c>MAPS</c> folder); it is never deleted here.</summary>
+    public static bool IsOriginalSave(string file) =>
+        Path.GetExtension(file).Equals(".MAP", StringComparison.OrdinalIgnoreCase);
 
     internal (GameSession Session, GraphicsTables Tables, GameRules Rules) LoadSession(string scenarioPath)
     {
