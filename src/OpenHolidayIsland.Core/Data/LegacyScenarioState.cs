@@ -5,13 +5,24 @@ namespace OpenHolidayIsland.Core.Data;
 /// <summary>
 /// Record of a finished building: houses and hotels (0x2C bytes) and all other buildings (0x1B bytes).
 /// <paramref name="Charge"/> is the monthly rent per guest or the monthly turnover, in currency units;
-/// <paramref name="Staying"/> the guests of a lodging this month (0 for all other buildings).
+/// <paramref name="Staying"/> the guests of the month (for a business those sent to it, which may exceed its capacity),
+/// <paramref name="Occupancy"/> the utilisation in percent of a business (0 for lodging).
 /// </summary>
-public sealed record LegacyBuildingState(int Type, int Stars, int Connection, int Row, int Col, int Condition, long Charge, int Staying = 0);
+public sealed record LegacyBuildingState(int Type, int Stars, int Connection, int Row, int Col, int Condition, long Charge, int Staying = 0, int Occupancy = 0);
 
 /// <summary>One of the eight owners; 1 is the player.</summary>
 /// <summary>A construction site: the building, its top left cell and the days still to go (list 3, 13 bytes).</summary>
 public sealed record LegacySiteState(int Type, int Row, int Col, int DaysLeft);
+
+/// <summary>
+/// A row of the event table a file carries (DS:6536, 41 rows of 0x34 bytes, 1010:3084): chance in 65000 (0 once it
+/// happened), time window in days, days it has been running, duration, amount, three news groups, building, kind,
+/// who and where (x | y &lt;&lt; 16). Rows 9 and 10 are the sale and the bankruptcy, the rows with news 45 the
+/// congratulations on the worth.
+/// </summary>
+public sealed record LegacyEventRow(
+    int Chance, int From, int To, int Running, int Duration, long Amount, int Before, int Message, int After, int Building,
+    int Kind, int Who, int Place);
 
 public sealed record LegacyOwnerState(int Advertising, int Reputation, long Money, long Loan);
 
@@ -38,6 +49,8 @@ public sealed class LegacyScenarioState
     public const int MenuRows = 20;
 
     private const int ConstructionSize = 0xd;
+    private const int EventTableRows = 41;
+    private const int EventRowSize = 0x34;
     private const int LastDay = 22_281; // the counter runs on over the years: 31 December 2056, the end of the standard game
     private const int ViewOriginOffset = 0x9ed43; // DS:5530/5532 behind DS:552C (word) and DS:552E (byte)
     private const int DifficultyOffset = 0x9fabc; // DS:008C, word
@@ -56,6 +69,8 @@ public sealed class LegacyScenarioState
     private const int LodgingChargeOffset = 0x12;
     private const int LodgingStayingOffset = 0x10;
     private const int OtherChargeOffset = 0x16;
+    private const int OtherGuestsOffset = 0x0c;
+    private const int OtherOccupancyOffset = 0x15;
     private const int TypeGridOffset = LegacyScenarioReader.RuntimeGridOffset + (2 * GridSide * GridSide);
     private const int GridSide = 251;
 
@@ -146,6 +161,9 @@ public sealed class LegacyScenarioState
     /// </summary>
     public int? Opponents { get; private init; }
 
+    /// <summary>The event table of the file with its state; empty if it does not fit.</summary>
+    public IReadOnlyList<LegacyEventRow> EventRows { get; private init; } = [];
+
     /// <summary>The construction sites in the order of the file (the newest first).</summary>
     public IReadOnlyList<LegacySiteState> Sites { get; private init; } = [];
 
@@ -207,6 +225,7 @@ public sealed class LegacyScenarioState
             MaxDebt = ReadParameters(file[..accounts], position, out var opponents),
             Opponents = opponents,
             Sites = ReadSites(file[..accounts], position),
+            EventRows = ReadEvents(file),
             OpponentSection = opponents is { } n ? LegacyOpponentReader.TryRead(file, accounts, n) : null,
             IslandGreens = greens,
         };
@@ -224,6 +243,33 @@ public sealed class LegacyScenarioState
         opponents = count <= Owners - 1 && file[position + OpponentsAfterConstructions + 1] == count + 1 ? count : null;
         var debt = BinaryPrimitives.ReadInt32LittleEndian(file[(position + MaxDebtAfterConstructions)..]);
         return debt > 0 ? debt : null;
+    }
+
+    // The event table stands right before the day counter.
+    private static List<LegacyEventRow> ReadEvents(ReadOnlySpan<byte> file)
+    {
+        var rows = new List<LegacyEventRow>();
+        var start = file.Length - DayCounterFromEnd - (EventTableRows * EventRowSize);
+        if (start < ListOffset)
+        {
+            return rows;
+        }
+
+        for (var i = 0; i < EventTableRows; i++)
+        {
+            var row = file.Slice(start + (i * EventRowSize), EventRowSize);
+            static int Read(ReadOnlySpan<byte> row, int offset) => BinaryPrimitives.ReadInt32LittleEndian(row[offset..]);
+            var kind = Read(row, 0x28);
+            if (kind is < 0 or > 7)
+            {
+                return [];
+            }
+
+            rows.Add(new LegacyEventRow(Read(row, 0), Read(row, 4), Read(row, 8), Read(row, 0x0c), Read(row, 0x10), Read(row, 0x14),
+                Read(row, 0x18), Read(row, 0x1c), Read(row, 0x20), Read(row, 0x24), kind, Read(row, 0x2c), Read(row, 0x30)));
+        }
+
+        return rows;
     }
 
     // Site records: x and y at 1 and 3, the days left at 5, the building at 7 (1068:32B5, 1078:15D9).
@@ -365,7 +411,8 @@ public sealed class LegacyScenarioState
             result.Add(new LegacyBuildingState(
                 record[0], record[1], record[2], row, col, record[7],
                 BinaryPrimitives.ReadUInt32LittleEndian(record[chargeOffset..]),
-                size == LodgingSize ? Math.Max(0, (int)BinaryPrimitives.ReadInt16LittleEndian(record[LodgingStayingOffset..])) : 0));
+                Math.Max(0, (int)BinaryPrimitives.ReadInt16LittleEndian(record[(size == LodgingSize ? LodgingStayingOffset : OtherGuestsOffset)..])),
+                size == LodgingSize ? 0 : record[OtherOccupancyOffset]));
         }
 
         return true;

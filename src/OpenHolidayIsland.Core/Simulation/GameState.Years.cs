@@ -99,9 +99,17 @@ public sealed partial class GameState
 
             building.Wear = Math.Min(record.Condition, PlacedBuilding.MaxWear);
             building.Charge = record.Charge;
-            if (building.Info.IsLodging)
+            // The guests of the month and what they brought, as the next settlement would work it out.
+            var info = building.Info;
+            building.Visitors = Math.Min(record.Staying, Math.Max(0, info.Capacity));
+            building.Utilisation = info.IsLodging
+                ? (info.Capacity > 0 ? building.Visitors * 100 / info.Capacity : 0)
+                : Math.Min(record.Occupancy, 100);
+            if (building.Visitors > 0 || building.Utilisation > 0)
             {
-                building.Visitors = Math.Min(record.Staying, Math.Max(0, building.Info.Capacity));
+                var units = info.IsLodging ? building.Visitors * building.Charge : ((building.Utilisation * building.Charge) + 50) / 100;
+                building.LastIncome = units * Economy.CurrencyFactor;
+                building.LastCost = info.MonthlyCost;
             }
 
             Appraise(building);

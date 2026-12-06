@@ -148,9 +148,15 @@ public sealed partial class GameState
 
     private int Today => Date.DayNumber - FirstDay.DayNumber;
 
-    private void ScheduleEvents()
+    private void ScheduleEvents(IReadOnlyList<Data.LegacyEventRow>? saved = null)
     {
         _events = EventDefinition.Load(_session.Installation, _session.ScenarioPath);
+        if (saved is { Count: > 0 })
+        {
+            ResumeEvents(saved);
+            return;
+        }
+
         for (var i = 0; i < _events.Count; i++)
         {
             var e = _events[i];
@@ -160,6 +166,65 @@ public sealed partial class GameState
                 _schedule.Add(new ScheduledEvent(e.From, i, 0));
             }
         }
+    }
+
+    // The original's marks in the table: an event that happened has chance 0, a congratulation not yet due chance 1,
+    // a sale or bankruptcy about to be announced 0x3FFFC (1010:3006).
+    private const int Armed = 0x3fffc;
+    private const int NotYet = 1;
+    private const int WorthNews = 45;
+
+    /// <summary>
+    /// Takes over the event table of a game saved by the original (1010:3084): its own list (a saved game keeps the
+    /// one it started with, not that of its scenario file), what has happened already, what is running and for how
+    /// long, a pending sale or bankruptcy and the congratulations given.
+    /// </summary>
+    private void ResumeEvents(IReadOnlyList<Data.LegacyEventRow> rows)
+    {
+        var file = Goal.Scenario is { } scenario
+            ? EventDefinition.Load(_session.Installation, scenario.File)
+            : _events;
+        _events = rows.Select((r, i) => new EventDefinition(
+            r.Chance, r.From, r.To, r.Duration, r.Amount, r.Before, r.Message, r.After, r.Building, (EventKind)r.Kind,
+            i < file.Count && file[i].MessageBefore == r.Before ? file[i].Name : string.Empty)).ToList();
+
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            var e = _events[i];
+            var left = Math.Max(1, row.Duration - row.Running);
+            switch (e.Kind)
+            {
+                case EventKind.Auction or EventKind.Catastrophe when row.Running > 0:
+                    _schedule.Add(new ScheduledEvent(Today + left, i, 1));
+                    break;
+                case EventKind.NewBuilding or EventKind.Auction or EventKind.Contest or EventKind.Catastrophe
+                    when row.Chance > 0 && row.To < 1_000_000 && row.To >= row.From:
+                    _schedule.Add(new ScheduledEvent(row.From, i, 0));
+                    break;
+                case EventKind.PlayerSells or EventKind.Bankruptcy when row.Running > 0 || row.Chance == Armed:
+                    _schedule.Add(new ScheduledEvent(Today + (row.Running > 0 ? left : SaleDelay + 1),
+                        e.Kind == EventKind.PlayerSells ? SaleEvent : BankruptcyEvent, 1)
+                    {
+                        Owner = row.Who,
+                        Row = row.Place & 0xffff,
+                        Col = (row.Place >> 16) & 0xffff,
+                        Cost = row.Amount * Economy.CurrencyFactor,
+                    });
+                    break;
+            }
+        }
+
+        // What the news of the past brought is in the menus.
+        foreach (var row in rows.Where(r => r.Kind == (int)EventKind.NewBuilding && r.Chance == 0))
+        {
+            if (Rules.Get(row.Building) is not null && !_unlocked.Contains(row.Building))
+            {
+                _unlocked.Add(row.Building);
+            }
+        }
+
+        _worthCheers = rows.Count(r => r.Kind == (int)EventKind.Congratulation && r.Before == WorthNews && r.Chance != NotYet);
     }
 
     private void RunEvents()

@@ -108,7 +108,7 @@ public sealed partial class GameState
             ResumeOpponents(section);
         }
 
-        ScheduleEvents();
+        ScheduleEvents(saved?.EventRows);
         RecordHistory();
     }
 

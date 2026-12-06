@@ -137,6 +137,21 @@ public sealed class LegacyScenarioStateTests
     }
 
     [Fact]
+    public void A_business_brings_its_guests_and_utilisation_of_the_month()
+    {
+        var file = File(padding: 2000);
+        var business = LegacyScenarioState.ListOffset + 2 + 2 + 0x2c + 2;
+        BinaryPrimitives.WriteInt16LittleEndian(file.AsSpan(business + 0x0c), 301); // more than it holds
+        file[business + 0x15] = 75;
+
+        var state = LegacyScenarioState.TryRead(file)!;
+
+        Assert.Equal(301, state.Buildings[1].Staying);
+        Assert.Equal(75, state.Buildings[1].Occupancy);
+        Assert.Equal(0, state.Buildings[0].Occupancy);
+    }
+
+    [Fact]
     public void An_implausible_day_counter_is_ignored()
     {
         var state = LegacyScenarioState.TryRead(File())!;

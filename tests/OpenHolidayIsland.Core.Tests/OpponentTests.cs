@@ -270,4 +270,26 @@ public sealed class OpponentTests
         Assert.Equal([new LegacySiteState(42, 120, 77, 19)], state.Sites);
         Assert.Equal(7, state.OpponentSection!.Players.Count);
     }
+    [Fact]
+    public void A_saved_game_keeps_its_own_event_table_and_a_scenario_start_reads_the_event_file()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        // The table inside KOENIG.HIS differs from EREIGN2.DAT; the original replaces it only when a scenario starts.
+        var (session, rules) = Load(root, "KOENIG");
+        var rows = session.Scenario.State!.EventRows;
+        Assert.Equal(41, rows.Count);
+        Assert.Equal((4325, 4340, 6), (rows[21].From, rows[21].To, rows[21].Kind));
+        Assert.Equal((5, 3), (rows[9].Kind, rows[10].Kind)); // the rows of a sale and a bankruptcy
+
+        var resumed = new GameState(session, rules, resume: true);
+        Assert.Equal(4325, resumed.Events[21].From);
+        Assert.Equal("Neueshaus", resumed.Events[21].Name);
+
+        var started = new GameState(Load(root, "KOENIG").Session, rules);
+        Assert.Equal(3325, started.Events[21].From);
+    }
 }
