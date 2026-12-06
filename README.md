@@ -112,15 +112,13 @@ Die originale Darstellung gibt es weiterhin: in den Optionen unter „Oberfläch
 Zurück geht es dort unten in den Optionen oder auf dem Startbildschirm unten rechts.
 
 Die Schrift der neuen Oberfläche ist ein vorgerenderter Atlas aus Source Sans 3 (SIL Open Font License,
-`src/OpenHolidayIsland.Core/Ui/Modern/FONT-LICENSE.md`; erzeugt mit `tools/fontatlas/make_atlas.py`).
+`src/OpenHolidayIsland.Core/Ui/Modern/FONT-LICENSE.md`).
 
 ## Entwicklung
 
 ```sh
 dotnet test OpenHolidayIsland.Linux.slnf     # unter Windows auch: dotnet test OpenHolidayIsland.sln
 ```
-
-Offene Punkte: `TODO.md`; Format- und Verhaltensbefunde: `ANALYSE.md`.
 
 Die Monatsabrechnung (Gäste, Inselqualität, Ruf, Preise, Kosten) und die Szenarioziele sind aus dem
 Originalcode rekonstruiert. Auch die Computergegner folgen dem Originalcode. Nicht alles ist Original oder vorhanden:

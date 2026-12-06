@@ -5,7 +5,6 @@
       "src\\OpenHolidayIsland.App\\OpenHolidayIsland.App.csproj",
       "src\\OpenHolidayIsland.Core\\OpenHolidayIsland.Core.csproj",
       "src\\OpenHolidayIsland.Launcher\\OpenHolidayIsland.Launcher.csproj",
-      "src\\OpenHolidayIsland.Tools\\OpenHolidayIsland.Tools.csproj",
       "tests\\OpenHolidayIsland.Core.Tests\\OpenHolidayIsland.Core.Tests.csproj"
     ]
   }
