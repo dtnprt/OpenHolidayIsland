@@ -18,6 +18,10 @@ public sealed class GameAudio
     private Task<Music?>? _rendering;
     private (string File, string? Bank) _preparing;
     private (string File, string? Bank) _playing = (string.Empty, null);
+    private bool _started;
+
+    /// <summary>The tune has played to its end (the game music does not loop: the interface picks the next one).</summary>
+    public bool MusicEnded => _started && _rendering is null && !_mixer.MusicPlaying;
     private (string Path, SoundFont Bank)? _bank; // kept for the next title
 
     public GameAudio(GameDataInstallation installation, AudioMixer mixer, Action<string>? warn = null)
@@ -53,7 +57,10 @@ public sealed class GameAudio
     /// Follows the settings; an empty file name stops the music. <paramref name="soundFont"/> is the bank to play
     /// it with, null for the own synthesizer.
     /// </summary>
-    /// <param name="once">The tune plays once and then stays silent (the end of the game), instead of looping.</param>
+    /// <param name="once">
+    /// The tune plays once and then stays silent (the end of the game). Otherwise a tune that has ended starts
+    /// again unless the caller has chosen the next one (see <see cref="MusicEnded"/>).
+    /// </param>
     public void Update(UiSettings settings, string musicFile, string? soundFont = null, bool once = false)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -61,8 +68,14 @@ public sealed class GameAudio
         var music = _mixer.MoviePlaying ? settings.MusicVolume / 5 : settings.MusicVolume;
         _mixer.SetGains(AudioMixer.Gain(settings.SoundVolume), AudioMixer.Gain(music));
         var wanted = (File: musicFile, Bank: soundFont);
+        if (MusicEnded && !once && wanted == _playing)
+        {
+            _playing = (string.Empty, null); // the only tune of the sequence starts again
+        }
+
         if (musicFile.Length == 0)
         {
+            _started = false;
             if (_playing.File.Length > 0)
             {
                 _mixer.PlayMusic(null);
@@ -79,6 +92,7 @@ public sealed class GameAudio
         {
             _rendering = null;
             _playing = _preparing;
+            _started = false;
             if (done.IsFaulted)
             {
                 _warn($"{_preparing.File}: {done.Exception.GetBaseException().Message}");
@@ -91,8 +105,10 @@ public sealed class GameAudio
                 }
                 else
                 {
-                    _mixer.PlayMusic(ready.Audio, !ready.Once);
+                    _mixer.PlayMusic(ready.Audio, loop: false);
                 }
+
+                _started = true;
             }
         }
     }
@@ -118,7 +134,7 @@ public sealed class GameAudio
             }
 
             using var midi = _installation.Files.OpenRead($"{_installation.RootPrefix}MUSIK/{musicFile}");
-            return new SoundFontMusic(_bank.Value.Bank, midi, _mixer.SampleRate, !once);
+            return new SoundFontMusic(_bank.Value.Bank, midi, _mixer.SampleRate, loop: false);
         }
         catch (Exception ex)
         {

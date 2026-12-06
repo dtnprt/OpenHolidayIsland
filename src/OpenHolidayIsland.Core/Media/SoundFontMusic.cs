@@ -7,6 +7,9 @@ public interface IMusicStream
 {
     /// <summary>Fills interleaved stereo frames, in the range of 16 bit samples, at the mixer's sample rate.</summary>
     void Read(Span<float> stereo);
+
+    /// <summary>A tune that does not loop has played to its end.</summary>
+    bool Ended { get; }
 }
 
 /// <summary>
@@ -30,6 +33,8 @@ public sealed class SoundFontMusic : IMusicStream
         _sequencer = new MidiFileSequencer(new Synthesizer(bank, sampleRate));
         _sequencer.Play(new MidiFile(midi), loop);
     }
+
+    public bool Ended => _sequencer.EndOfSequence;
 
     public void Read(Span<float> stereo)
     {

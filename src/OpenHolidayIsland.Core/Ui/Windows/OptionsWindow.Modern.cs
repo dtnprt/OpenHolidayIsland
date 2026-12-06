@@ -24,11 +24,14 @@ public sealed partial class OptionsWindow
         Switch(canvas, left, 66, "Musik", s.Music, () => s.Music = !s.Music, width: 76);
         PaintSoundFont(canvas, new UiRect(left + 92, 64, column - 92, 24));
         var track = Math.Clamp(s.MusicTrack, 0, Tracks.Count - 1);
-        ModernStepper(canvas, new UiRect(left, 94, column, 26), Tracks[track].Title, d =>
+        ModernStepper(canvas, new UiRect(left, 94, column - 100, 26), Tracks[track].Title, d =>
         {
             s.MusicTrack = (track + d + Tracks.Count) % Tracks.Count;
             s.Music = true;
         });
+        var sequence = s.TracksOff == 0;
+        ModernButton(canvas, new UiRect(left + column - 94, 94, 94, 26), sequence ? "Nacheinander" : "Wiederholen",
+            () => s.TracksOff = sequence ? (1 << Tracks.Count) - 1 : 0, help: "Alle Stücke nacheinander oder nur das gewählte");
         ModernSlider(canvas, new UiRect(left, 124, column, 22), s.MusicVolume, v => s.MusicVolume = v);
         Switch(canvas, left, 154, "Geräusche", s.Sounds, () => s.Sounds = !s.Sounds);
         ModernSlider(canvas, new UiRect(left, 178, column, 22), s.SoundVolume, v => s.SoundVolume = v);

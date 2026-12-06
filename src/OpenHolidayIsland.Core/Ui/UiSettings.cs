@@ -41,6 +41,20 @@ public sealed class UiSettings
 
     public int MusicTrack { get; set; } = 1;
 
+    /// <summary>Tracks left out of the sequence, one bit each (the original's DS:6EF2..6EF8); the chosen one always plays.</summary>
+    public int TracksOff { get; set; }
+
+    public bool TrackOn(int track) => track == MusicTrack || (TracksOff & (1 << track)) == 0;
+
+    /// <summary>Puts a track into the sequence or takes it out; the chosen track stays in (seg13:01FA).</summary>
+    public void ToggleTrack(int track)
+    {
+        if (track != MusicTrack)
+        {
+            TracksOff ^= 1 << track;
+        }
+    }
+
     public double MusicVolume { get; set; } = 0.35;
 
     public bool Sounds { get; set; } = true;

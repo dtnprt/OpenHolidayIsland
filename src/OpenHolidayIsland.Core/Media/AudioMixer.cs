@@ -27,6 +27,18 @@ public sealed class AudioMixer
 
     public int SampleRate { get; }
 
+    /// <summary>Music is sounding (false once a tune that does not loop has ended, or without music).</summary>
+    public bool MusicPlaying
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _music.Audio is not null || _stream is { Ended: false };
+            }
+        }
+    }
+
     public bool MoviePlaying
     {
         get

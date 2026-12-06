@@ -48,11 +48,18 @@ public sealed partial class OptionsWindow : UiWindow
             var index = i;
             var y = 43 + (i * 18);
             Ui.Font.Draw(canvas, Tracks[i].Title, 46, y + 2);
+
+            // the box takes the track into the sequence, the round field plays it (only a track that is on)
+            canvas.Draw(Ui.Assets.Image(s.TrackOn(i) ? "OPTCHPR" : "OPTCH"), 12, y + 1);
+            AddRegion(new UiRect(12, y + 1, 122, 16), () => s.ToggleTrack(index));
             canvas.Draw(Ui.Assets.Image(s.MusicTrack == i ? "OPTRAPR" : "OPTRA"), 150, y);
-            AddRegion(new UiRect(12, y, 154, 17), () =>
+            AddRegion(new UiRect(146, y, 20, 17), () =>
             {
-                s.MusicTrack = index;
-                s.Music = true;
+                if (s.TrackOn(index))
+                {
+                    s.MusicTrack = index;
+                    s.Music = true;
+                }
             });
         }
 

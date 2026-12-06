@@ -385,6 +385,30 @@ public sealed class OriginalDataTests
     }
 
     [Fact]
+    public void After_a_tune_the_next_track_switched_on_follows_and_the_chosen_one_stays_on()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var ui = new GameUi(root, Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
+        var settings = ui.Settings;
+        settings.MusicTrack = 5;
+        settings.ToggleTrack(5);
+        Assert.True(settings.TrackOn(5));
+
+        settings.ToggleTrack(6);
+        settings.ToggleTrack(0);
+        ui.NextTrack();
+        Assert.Equal(1, settings.MusicTrack);
+
+        settings.TracksOff = 0b111_1111;
+        ui.NextTrack();
+        Assert.Equal(1, settings.MusicTrack); // alone in the sequence: it starts again
+    }
+
+    [Fact]
     public void The_modern_interface_shows_the_years_thirty_years_later()
     {
         if (Install() is not { } root)

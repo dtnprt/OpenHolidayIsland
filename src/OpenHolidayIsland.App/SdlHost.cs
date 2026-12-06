@@ -222,7 +222,15 @@ internal sealed unsafe class SdlHost : IDisposable
                 SDL_SetWindowFullscreen(_window, _fullscreen);
             }
 
-            Guard(() => audio.Update(_ui.Settings, _ui.MusicFile, _ui.SoundFontFile, _ui.MusicOnce));
+            Guard(() =>
+            {
+                if (audio.MusicEnded && !_ui.MusicOnce)
+                {
+                    _ui.NextTrack();
+                }
+
+                audio.Update(_ui.Settings, _ui.MusicFile, _ui.SoundFontFile, _ui.MusicOnce);
+            });
             UpdateTextInput();
 
             // Debug aid: --screenshot=FILE saves the window after a few frames and quits.

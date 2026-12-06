@@ -6,6 +6,8 @@ public sealed class AudioMixerTests
 {
     private sealed class Constant(float value) : IMusicStream
     {
+        public bool Ended { get; set; }
+
         public void Read(Span<float> stereo) => stereo.Fill(value);
     }
 
@@ -100,6 +102,13 @@ public sealed class AudioMixerTests
         mixer.PlayMusic(Mono(1000, 5, 6), loop: false);
 
         Assert.Equal(new short[] { 5, 5, 6, 6, 0, 0, 0, 0 }, Read(mixer, 4));
+        Assert.False(mixer.MusicPlaying);
+
+        var stream = new Constant(1);
+        mixer.PlayStream(stream);
+        Assert.True(mixer.MusicPlaying);
+        stream.Ended = true;
+        Assert.False(mixer.MusicPlaying);
     }
 
     [Fact]

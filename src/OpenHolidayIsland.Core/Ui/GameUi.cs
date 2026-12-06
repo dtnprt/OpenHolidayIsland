@@ -169,6 +169,22 @@ public sealed partial class GameUi
     /// </summary>
     public bool MusicOnce => _endMusic.Length > 0;
 
+    /// <summary>A tune has ended: the next track of the sequence follows; without another one it starts again (seg4:36AE).</summary>
+    public void NextTrack()
+    {
+        var count = OptionsWindow.Tracks.Count;
+        var start = Math.Clamp(Settings.MusicTrack, 0, count - 1);
+        for (var step = 1; step < count; step++)
+        {
+            var track = (start + step) % count;
+            if (Settings.TrackOn(track))
+            {
+                Settings.MusicTrack = track;
+                return;
+            }
+        }
+    }
+
     public void Invalidate() => Dirty = true;
 
     public void PlaySound(string name)
