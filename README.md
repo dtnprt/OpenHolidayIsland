@@ -35,6 +35,7 @@ dotnet run -c Release --project src/OpenHolidayIsland.App -- --install=C:\Pfad\z
 | `--scale=N` | feste ganzzahlige Skalierung |
 | `--fullscreen`, `--window` | im Vollbild bzw. im Fenster starten |
 | `--nointro` | Vorspann überspringen |
+| `--no-update-check` | beim Start nicht nach einer neuen Version suchen (auch in den Optionen abschaltbar; gesendet wird nichts, es wird nur die öffentliche Release-Liste gelesen; Pakete werden per SHA-256 geprüft) |
 | `--screenshot=DATEI` | Fensterinhalt speichern und beenden |
 
 Spielstände und Einstellungen liegen unter `~/.local/share/OpenHolidayIsland/saves` bzw.

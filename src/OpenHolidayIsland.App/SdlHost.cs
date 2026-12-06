@@ -168,6 +168,7 @@ internal sealed unsafe class SdlHost : IDisposable
         using var interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, Interrupt);
         using var terminate = PosixSignalRegistration.Create(PosixSignal.SIGTERM, Interrupt);
         Guard(StartGame);
+        _ui.StartUpdateCheck(_options.NoUpdateCheck || _options.Screenshot is not null);
 
         var clock = Stopwatch.StartNew();
         var last = clock.Elapsed;
@@ -235,6 +236,11 @@ internal sealed unsafe class SdlHost : IDisposable
             {
                 return File.Exists(shot) ? 0 : 1;
             }
+        }
+
+        if (_ui.StagedUpdate is { } staged)
+        {
+            Updater.Handoff(staged);
         }
 
         return 0;

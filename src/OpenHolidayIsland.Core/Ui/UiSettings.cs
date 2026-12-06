@@ -68,6 +68,11 @@ public sealed class UiSettings
 
     public bool AuctionWaits { get; set; } = true;
 
+    /// <summary>Ask the release page once at the start whether a newer version exists (nothing is sent).</summary>
+    public bool CheckUpdates { get; set; } = true;
+
+    public bool UpdatePrereleases { get; set; }
+
     public bool ButtonHelp { get; set; } = true;
 
     public bool Animations { get; set; } = true;

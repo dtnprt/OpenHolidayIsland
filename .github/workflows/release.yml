@@ -1,0 +1,31 @@
+# Baut die Pakete, wenn ein Tag wie v0.2.0 (oder v0.2.0-beta.1) gesetzt wird, und legt sie samt SHA256SUMS als
+# Release ab. Das Spiel liest diese Releases für die Update-Prüfung. Tags mit "-" gelten als Vorabversion.
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Version prüfen
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
+          [ "v$version" = "${GITHUB_REF_NAME}" ] || { echo "Tag ${GITHUB_REF_NAME} passt nicht zu <Version> $version"; exit 1; }
+      - name: Tests
+        run: dotnet test OpenHolidayIsland.Linux.slnf -c Release
+      - name: Pakete
+        run: ./publish.sh linux-x64 linux-arm64 win-x64 osx-arm64
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flag=""
+          case "${GITHUB_REF_NAME}" in *-*) flag="--prerelease";; esac
+          gh release create "${GITHUB_REF_NAME}" dist/*.tar.gz dist/*.zip dist/SHA256SUMS --title "${GITHUB_REF_NAME}" --generate-notes $flag

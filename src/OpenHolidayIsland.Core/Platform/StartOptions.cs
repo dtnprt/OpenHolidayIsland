@@ -6,11 +6,11 @@ namespace OpenHolidayIsland.Core.Platform;
 /// Command line of the game: --install=PATH, --scenario=NAME, --scale=N, --fullscreen, --window, --nointro,
 /// --screenshot=FILE.
 /// </summary>
-public sealed record StartOptions(string? Install, string? Scenario, int? Scale, bool NoIntro, string? Screenshot, bool? Fullscreen = null)
+public sealed record StartOptions(string? Install, string? Scenario, int? Scale, bool NoIntro, string? Screenshot, bool? Fullscreen = null, bool NoUpdateCheck = false)
 {
     public const string Usage =
         "OpenHolidayIsland [--install=PFAD] [--scenario=NAME] [--scale=N] [--fullscreen|--window] [--nointro] " +
-        "[--screenshot=DATEI.png]";
+        "[--screenshot=DATEI.png] [--no-update-check]";
 
     public static StartOptions Parse(IReadOnlyList<string> arguments)
     {
@@ -27,6 +27,7 @@ public sealed record StartOptions(string? Install, string? Scenario, int? Scale,
             int.TryParse(Value("scale"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var scale) ? scale : null,
             arguments.Contains("--nointro"),
             Value("screenshot"),
-            arguments.Contains("--fullscreen") ? true : arguments.Contains("--window") ? false : null);
+            arguments.Contains("--fullscreen") ? true : arguments.Contains("--window") ? false : null,
+            arguments.Contains("--no-update-check"));
     }
 }

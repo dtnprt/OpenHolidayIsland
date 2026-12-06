@@ -7,4 +7,9 @@ if (args.Contains("--help") || args.Contains("-h"))
     return 0;
 }
 
+if (Updater.IsUpdateRun(args))
+{
+    return Updater.Run(args);
+}
+
 return SdlHost.Run(StartOptions.Parse(args));

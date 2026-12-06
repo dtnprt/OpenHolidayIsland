@@ -6,7 +6,7 @@ namespace OpenHolidayIsland.Core.Ui.Windows;
 public sealed partial class OptionsWindow
 {
     private const int ModernWidth = 560;
-    private const int ModernHeight = 476;
+    private const int ModernHeight = 512;
     private static readonly string[] AutoSaveNames = ["aus", "monatlich", "quartalsweise", "jährlich"]; // order of AutoSaveInterval
     private static readonly string[] FilmNames = ["Zeilenfilm", "Weicher Film", "Pixelfilm"]; // order of FilmFilter
 
@@ -76,13 +76,36 @@ public sealed partial class OptionsWindow
             ModernButton(canvas, new UiRect(112 + (i * 74), 376, 70, 26), sides[i].Label, () => s.Toolbar = side, s.Toolbar == side);
         }
 
-        canvas.Round(new UiRect(12, 416, Width - 24, 1), 0, Theme.White, 26);
+        PaintUpdates(canvas, left, 414);
+
+        canvas.Round(new UiRect(12, 452, Width - 24, 1), 0, Theme.White, 26);
         const double range = 1 - UiSettings.LeastWindowOpacity;
-        Type.Draw(canvas, $"Deckkraft {Math.Round(s.WindowOpacity * 100)} %", left, 434, Theme.Muted);
-        ModernSlider(canvas, new UiRect(left + 108, 433, 110, 22), (s.WindowOpacity - UiSettings.LeastWindowOpacity) / range, v => s.WindowOpacity = UiSettings.LeastWindowOpacity + (v * range));
-        PaintSize(canvas, new UiRect(244, 431, 156, 26));
-        ModernButton(canvas, new UiRect(Width - 146, 428, 130, 32), "Fertig", Close, tint: Theme.Accent);
-        ModernButton(canvas, new UiRect(Width - 286, 428, 130, 32), "High-Score", Ui.ShowHighscores);
+        Type.Draw(canvas, $"Deckkraft {Math.Round(s.WindowOpacity * 100)} %", left, 470, Theme.Muted);
+        ModernSlider(canvas, new UiRect(left + 108, 469, 110, 22), (s.WindowOpacity - UiSettings.LeastWindowOpacity) / range, v => s.WindowOpacity = UiSettings.LeastWindowOpacity + (v * range));
+        PaintSize(canvas, new UiRect(244, 467, 156, 26));
+        ModernButton(canvas, new UiRect(Width - 146, 464, 130, 32), "Fertig", Close, tint: Theme.Accent);
+        ModernButton(canvas, new UiRect(Width - 286, 464, 130, 32), "High-Score", Ui.ShowHighscores);
+    }
+
+    private void PaintUpdates(UiCanvas canvas, int left, int y)
+    {
+        var s = Ui.Settings;
+        Switch(canvas, left, y, "Nach Updates suchen", s.CheckUpdates, () => s.CheckUpdates = !s.CheckUpdates, width: 200);
+        Switch(canvas, left + 210, y, "Vorabversionen", s.UpdatePrereleases, () => s.UpdatePrereleases = !s.UpdatePrereleases, width: 150);
+        var version = Updates.UpdateVersion.TryParse(GameUi.CurrentVersion);
+        if (Ui.UpdateStatus.Length > 0)
+        {
+            Type.Draw(canvas, Type.Fit(Ui.UpdateStatus, 230), Width - 16 - 230, y + 4, Theme.Muted, align: TextAlign.Right);
+        }
+
+        if (Ui.AvailableUpdate is { } release)
+        {
+            ModernButton(canvas, new UiRect(left, y + 26, 300, 26), $"Auf {release.Version} aktualisieren", Ui.InstallUpdate, tint: Theme.Accent, help: "Lädt die neue Fassung, prüft sie und startet das Spiel neu");
+        }
+        else
+        {
+            Type.Draw(canvas, $"Version {version?.ToString() ?? GameUi.CurrentVersion}", left, y + 30, Theme.Muted);
+        }
     }
 
     // The sound of the music: the own synthesizer or one of the SoundFont banks found.

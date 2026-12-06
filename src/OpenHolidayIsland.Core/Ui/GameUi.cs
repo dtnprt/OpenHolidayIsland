@@ -1001,6 +1001,7 @@ public sealed partial class GameUi
 
     public void Update(double seconds)
     {
+        PollUpdates();
         // the tune of the end of the game lasts as long as its form and film are on screen
         if (_endMusic.Length > 0 && !IsOpen<FinalWindow>() && !IsOpen<MovieWindow>())
         {
