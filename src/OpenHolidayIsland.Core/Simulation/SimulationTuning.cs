@@ -29,8 +29,6 @@ public sealed class SimulationTuning
 
     public int SharkRadius { get; set; } = 10;
 
-    public int LandingWaitDays { get; set; } = 30;
-
     public int ContestLocation { get; set; } = 160;
 
     public int QuakeHits { get; set; } = 100;

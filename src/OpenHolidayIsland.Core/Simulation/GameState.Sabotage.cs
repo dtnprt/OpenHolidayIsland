@@ -20,16 +20,16 @@ public enum SabotageResult
 /// <summary>A sabotage still having effects (the original keeps five, DS:705A).</summary>
 public sealed record SabotageAct(int Saboteur, int Victim, SabotageKind Kind, int Row, int Col, int DaysLeft)
 {
-    /// <summary>Days until a plane lands on soft soap.</summary>
-    public int Landing { get; init; }
+    /// <summary>A plane has slid off the soaped runway (seg21:0E17); the news follow the next day.</summary>
+    public bool Crashed { get; init; }
 }
 
 /// <summary>
 /// Sabotage against the computer players (10A0:1F65 checks, 1D5E carries out, 117E runs it day by day). Three
 /// times in ten it fails; half of those the saboteur is caught and the culprit loses 50 points of reputation.
 /// Computer players never sabotage in the original.
-/// <para><b>Not original</b>: planes are not simulated, so the crash on soft soap happens after a random number of
-/// days; sharks, rats and stink clouds are not drawn.</para>
+/// Soft soap works when the next plane touches down on the airport within 90 days: it slides off the end of the
+/// runway and explodes there (see the planes).
 /// </summary>
 public sealed partial class GameState
 {
@@ -126,11 +126,6 @@ public sealed partial class GameState
         }
 
         var act = new SabotageAct(PlayerOwner, victim, kind, row, col, SabotageDays[(int)kind]);
-        if (kind == SabotageKind.SoftSoap)
-        {
-            act = act with { Landing = 1 + _random.Next(Tuning.LandingWaitDays) };
-        }
-
         _sabotage.Add(act);
         if (StartNews[(int)kind] >= 0)
         {
@@ -149,6 +144,21 @@ public sealed partial class GameState
         }
 
         return SabotageResult.Done;
+    }
+
+    /// <summary>Is the building under a map cell soaped (seg21:0EC8 with kind 5)?</summary>
+    private bool Soaped(int row, int col) =>
+        BuildingAt(row, col) is { } building && _sabotage.Any(a => a.Kind == SabotageKind.SoftSoap && !a.Crashed && BuildingAt(a.Row, a.Col) == building);
+
+    /// <summary>seg21:0E17: the soap of this building has done its work.</summary>
+    private void SoapCrashed(int row, int col)
+    {
+        var building = BuildingAt(row, col);
+        var index = _sabotage.FindIndex(a => a.Kind == SabotageKind.SoftSoap && !a.Crashed && BuildingAt(a.Row, a.Col) == building);
+        if (index >= 0)
+        {
+            _sabotage[index] = _sabotage[index] with { Crashed = true };
+        }
     }
 
     private void RunSabotage()
@@ -191,12 +201,9 @@ public sealed partial class GameState
 
                     break;
                 case SabotageKind.SoftSoap:
-                    if (length - days == act.Landing && BuildingAt(act.Row, act.Col) is { } airport)
+                    if (act.Crashed)
                     {
-                        Publish(66, EventKind.Sabotage, airport.Type);
-                        RemoveBuilding(airport.Info, airport.Row, airport.Col);
-                        _opponentSurvey = null;
-                        MapChanged?.Invoke();
+                        Publish(66, EventKind.Sabotage, -1);
                         days = 0;
                     }
 

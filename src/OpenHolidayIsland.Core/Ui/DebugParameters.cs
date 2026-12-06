@@ -114,7 +114,6 @@ public static class DebugParameters
         Add("Sabotage: Rufverlust", () => t.SabotageCaughtPenalty, v => t.SabotageCaughtPenalty = v, 0, 100, 5);
         Add("Sabotage: Lagewirkung", () => t.SabotageLocation, v => t.SabotageLocation = v, 0, 255, 5);
         Add("Sabotage: Hai-Umkreis", () => t.SharkRadius, v => t.SharkRadius = v, 1, 60);
-        Add("Sabotage: Wartezeit Landung (Tage)", () => t.LandingWaitDays, v => t.LandingWaitDays = v, 1, 365);
         Add("Wettbewerb: Lagewirkung", () => t.ContestLocation, v => t.ContestLocation = v, 0, 255, 5);
         Add("Erdbeben: Einschläge", () => t.QuakeHits, v => t.QuakeHits = v, 0, 2000, 10);
         Add("Ölpest: Lagewirkung", () => t.OilLocation, v => t.OilLocation = v, 0, 255, 5);

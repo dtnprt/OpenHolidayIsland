@@ -243,6 +243,34 @@ public sealed partial class GameState
     }
 
     /// <summary>One step of a car along its way (seg18 MoveVehicle).</summary>
+    /// <summary>
+    /// A car that has to wait honks where it can be heard and gives up now and then (1068:68F1): one time in a
+    /// hundred it is taken off the road. True if it was.
+    /// </summary>
+    private bool Honk(Figure car)
+    {
+        if (Math.Abs(car.Row - FigureFocus.Row) > SceneReach || Math.Abs(car.Col - FigureFocus.Col) > SceneReach)
+        {
+            return false;
+        }
+
+        if (_figureRandom.Next(100) == 1)
+        {
+            CarLeave(car);
+            _figures.Remove(car);
+            return true;
+        }
+
+        var sound = (int)car.Kind switch
+        {
+            0x11 => "HUPE3",
+            >= 0x12 and <= 0x14 => "HUPE",
+            _ => _figureRandom.Next(3) == 1 ? "BIKE38B" : "CHIKLI8B",
+        };
+        Hear(sound, car.Row, car.Col);
+        return false;
+    }
+
     private void MoveCar(Figure car)
     {
         if (Ways is not { } ways || !_figures.Contains(car))
@@ -272,6 +300,10 @@ public sealed partial class GameState
                     else if (car.Step != 0)
                     {
                         car.Step--;
+                        if (Honk(car))
+                        {
+                            return;
+                        }
                     }
                 }
 
@@ -345,6 +377,7 @@ public sealed partial class GameState
                     }
                     else
                     {
+                        Explode(car.Row, car.Col, sound: false); // the original leaves a puff at a dead end
                         CarLeave(car);
                         _figures.Remove(car);
                         return;

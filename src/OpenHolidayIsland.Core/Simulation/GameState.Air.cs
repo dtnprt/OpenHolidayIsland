@@ -40,6 +40,8 @@ public sealed partial class GameState
     private const int WaitB = 0x23;
     private const int CircleB = 0x24;
     private const int CircleBEnd = 0x3c;
+    private const int SlideA = 0x3d;
+    private const int SlideB = 0x3e;
 
     // DS:3620/3622: the last point of every rail of ANIMDAT3 and the point a turn onto it starts with.
     private static readonly int[] RailLast = [7, 15, 7, 15, 7, 15, 7, 15, 7, 14, 7, 7, 14, 7, 14, 14];
@@ -166,7 +168,7 @@ public sealed partial class GameState
         return Rules.Get(obj) is { } info && info.Cells > 1 ? FindOrigin(info, row, col) : (row, col);
     }
 
-    private void Explode(int row, int col)
+    private void Explode(int row, int col, bool sound = true)
     {
         _figures.Add(new Figure
         {
@@ -179,7 +181,10 @@ public sealed partial class GameState
             Life = 8,
             Frame = ExplosionFrame,
         });
-        Hear(_figureRandom.Next(2) == 0 ? "EXPLOKU1" : "EXPLOKU2", row, col);
+        if (sound)
+        {
+            Hear(_figureRandom.Next(2) == 0 ? "EXPLOKU1" : "EXPLOKU2", row, col);
+        }
     }
 
     /// <summary>seg18:2496: a plane of kind 7..9 for the airport whose origin is (row, col).</summary>
@@ -329,8 +334,14 @@ public sealed partial class GameState
 
         if (OnRunway(plane, 2, 7))
         {
-            // the sabotaged runway (phases 0x3D/0x3E) is the simulation's business: the plane rolls out as always
-            SetPlaneRail(plane, plane.Direction == LandA ? RollA : RollB, plane.Direction == LandA ? 9 : 0xc, true, true);
+            // on soft soap the plane slides along rail 0 or 2 instead of rolling out, and crashes at its end
+            var soap = Soaped(plane.Row, plane.Col);
+            SetPlaneRail(
+                plane,
+                plane.Direction == LandA ? (soap ? SlideA : RollA) : (soap ? SlideB : RollB),
+                plane.Direction == LandA ? (soap ? 0 : 9) : (soap ? 2 : 0xc),
+                true,
+                true);
         }
 
         return true;
@@ -411,6 +422,11 @@ public sealed partial class GameState
             {
                 plane.Direction = WaitB;
                 plane.Step = 0;
+            }
+            else if (phase is SlideA or SlideB && RailLast[phase == SlideA ? 0 : 2] < plane.Step)
+            {
+                SlideOff(plane);
+                return false;
             }
 
             var railEnd = AtRailEnd(plane.Phase, plane.Step);
@@ -513,9 +529,35 @@ public sealed partial class GameState
         }
     }
 
+    /// <summary>
+    /// seg19:50CF: the plane has slid off the end of the soaped runway. One cell further on it explodes and pulls
+    /// down whatever stands there (for nobody, seg16:280B).
+    /// </summary>
+    private void SlideOff(Figure plane)
+    {
+        SoapCrashed(plane.Row, plane.Col);
+        _runwaysTaken.Remove((plane.HomeRow, plane.HomeCol));
+        if (plane.Direction == SlideA)
+        {
+            plane.Row--;
+        }
+        else
+        {
+            plane.Col--;
+        }
+
+        Explode(plane.Row, plane.Col);
+        if (BuildingAt(plane.Row, plane.Col) is { } building)
+        {
+            RemoveBuilding(building.Info, building.Row, building.Col);
+            _opponentSurvey = null;
+            MapChanged?.Invoke();
+        }
+    }
+
     private void RemoveAir(Figure figure)
     {
-        if (figure.Kind is >= FigureKind.PlaneA and <= FigureKind.PlaneC && figure.Direction is LandA or LandB or RollA or RollB or WaitA or WaitB or ClimbA or ClimbB)
+        if (figure.Kind is >= FigureKind.PlaneA and <= FigureKind.PlaneC && figure.Direction is LandA or LandB or RollA or RollB or WaitA or WaitB or ClimbA or ClimbB or SlideA or SlideB)
         {
             _runwaysTaken.Remove((figure.HomeRow, figure.HomeCol));
         }

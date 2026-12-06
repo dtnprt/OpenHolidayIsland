@@ -235,6 +235,63 @@ public sealed class GameplayTests
     }
 
     [Fact]
+    public void A_plane_landing_on_soft_soap_slides_off_the_runway_and_explodes()
+    {
+        var tried = false;
+        foreach (var scenario in new[] { "KOENIG", "LUXUS", "URLAUBER", "SURFER", "GELD", "OEKO" })
+        {
+            for (var seed = 1; seed <= 12; seed++)
+            {
+                if (Start(scenario, seed) is not { } state)
+                {
+                    return;
+                }
+
+                var airport = state.EnumerateBuildings()
+                    .FirstOrDefault(b => b.Info.Category == BuildingCategory.Airport && b.Owner > GameState.PlayerOwner);
+                if (airport is null)
+                {
+                    break;
+                }
+
+                state.Borrow(state.MaxDebt);
+                if (state.Sabotage(SabotageKind.SoftSoap, airport.Row, airport.Col) != SabotageResult.Done)
+                {
+                    continue;
+                }
+
+                tried = true;
+                var news = new List<NewsItem>();
+                state.NewsPublished += news.Add;
+                airport.Utilisation = 100;
+                state.FigureFocus = (airport.Row, airport.Col);
+                Figure? slide = null;
+                (int Row, int Col) last = default;
+                for (var i = 0; i < 200000 && (slide is null || state.Figures.Contains(slide)); i++)
+                {
+                    state.AnimateFigures();
+                    slide ??= state.Figures.FirstOrDefault(f => f.Kind is >= FigureKind.PlaneA and <= FigureKind.PlaneC && f.Direction is 0x3d or 0x3e);
+                    if (slide is not null && state.Figures.Contains(slide))
+                    {
+                        last = slide.Direction == 0x3d ? (slide.Row - 1, slide.Col) : (slide.Row, slide.Col - 1);
+                    }
+                }
+
+                Assert.NotNull(slide);
+                Assert.DoesNotContain(slide, state.Figures);
+                Assert.Contains(state.Figures, f => f.Kind == FigureKind.Explosion && (f.Row, f.Col) == last); // one cell past the runway
+                Assert.NotEqual(airport, state.BuildingAt(last.Row, last.Col));
+                state.AdvanceDay();
+                Assert.Contains(news, n => n.Group == 66);
+                Assert.DoesNotContain(state.ActiveSabotage, a => a.Kind == SabotageKind.SoftSoap);
+                return;
+            }
+        }
+
+        Assert.True(tried, "no rival airport to soap");
+    }
+
+    [Fact]
     public void A_building_offered_for_sale_goes_to_a_rival()
     {
         if (Start("KOENIG") is not { } state)
