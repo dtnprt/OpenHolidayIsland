@@ -112,6 +112,11 @@ public sealed class IsoMapRenderer
             }
         }
 
+        foreach (var (sort, item) in FigureItems(viewX, viewY, viewWidth, viewHeight))
+        {
+            items.Add((sort, int.MaxValue / 2, item)); // in front of what stands on its own cell
+        }
+
         items.Sort((a, b) =>
         {
             var c = a.Sort.CompareTo(b.Sort);
@@ -186,6 +191,39 @@ public sealed class IsoMapRenderer
 
     /// <summary>Draw the coloured plot borders of land owners (layer 5 holds the owner 1..8).</summary>
     public bool ShowOwnership { get; set; }
+
+    /// <summary>The moving figures to draw over the map (whales, oil slicks, ...); null = none.</summary>
+    public IReadOnlyList<Simulation.Figure>? Figures { get; set; }
+
+    private IEnumerable<(int Sort, DrawItem Item)> FigureItems(int viewX, int viewY, int viewWidth, int viewHeight)
+    {
+        if (Figures is not { } figures)
+        {
+            yield break;
+        }
+
+        var frames = _tables.AnimationFrames;
+        foreach (var figure in figures)
+        {
+            if ((uint)figure.Frame >= (uint)frames.Count)
+            {
+                continue;
+            }
+
+            var frame = frames[figure.Frame];
+            var (wx, wy) = CellToWorld(figure.Row, figure.Col);
+            var elevation = _session.RuntimeGrids[HeightGrid].GetValue(figure.Row, figure.Col);
+            int ox = figure.OffsetX - (figure.Centered ? frame.Width / 2 : 0), oy = figure.OffsetY - (figure.Centered ? frame.Height / 2 : 0);
+            int x = wx - 32 + ox, y = wy - 25 - (elevation * HeightStep) + oy - figure.Altitude;
+            if (x + frame.Width < viewX || x > viewX + viewWidth || y + frame.Height < viewY || y > viewY + viewHeight)
+            {
+                continue;
+            }
+
+            var image = _atlases.GetSprite(frame.Page, frame.X, frame.Y, frame.Width, frame.Height, frame.MaskX, frame.MaskY);
+            yield return (figure.Row + figure.Col + (figure.Altitude > 0 ? 60 : 0), new DrawItem(image, x, y));
+        }
+    }
 
     private const int OwnerGrid = 5;
     private const int MaxOwner = 8;

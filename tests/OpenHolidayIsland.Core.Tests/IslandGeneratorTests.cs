@@ -34,4 +34,39 @@ public sealed class IslandGeneratorTests
         Assert.True(flatLand > 1500, $"only {flatLand} flat land cells");
         Assert.True(sea > 20000, $"only {sea} sea cells");
     }
+
+    [Fact]
+    public void Rivers_are_cut_into_the_highlands_and_only_use_river_tiles()
+    {
+        var found = 0;
+        for (var seed = 1; seed <= 6; seed++)
+        {
+            var grids = Enumerable.Range(0, 9).Select(_ => new LegacyMapGrid()).ToList();
+            IslandGenerator.Generate(grids, new IslandOptions(IslandShape.SingleIsland, 2, 2, seed, 3));
+            for (var r = 2; r <= 249; r++)
+            {
+                for (var c = 2; c <= 249; c++)
+                {
+                    var ground = grids[1].GetValue(r, c);
+                    if (ground >= 0x3b)
+                    {
+                        found++;
+                        Assert.InRange(ground, 0x3b, 0x5e);
+                        Assert.Equal(0xff, grids[2].GetValue(r, c)); // no palm in the bed
+                    }
+                }
+            }
+        }
+
+        Assert.True(found > 40, $"only {found} river cells in six islands");
+    }
+
+    [Fact]
+    public void No_rivers_are_made_when_none_are_asked_for()
+    {
+        var grids = Enumerable.Range(0, 9).Select(_ => new LegacyMapGrid()).ToList();
+        IslandGenerator.Generate(grids, new IslandOptions(IslandShape.SingleIsland, 2, 2, 3, 0));
+
+        Assert.DoesNotContain(Enumerable.Range(2, 248).SelectMany(r => Enumerable.Range(2, 248).Select(c => (int)grids[1].GetValue(r, c))), g => g >= 0x3b);
+    }
 }

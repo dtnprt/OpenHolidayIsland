@@ -36,7 +36,7 @@ public sealed class GameAudio
     {
         if (!_effects.TryGetValue(name, out var effect))
         {
-            effect = Load($"SOUND/{name}.WAV", PcmAudio.ReadWave);
+            effect = Load(name.Contains('/', StringComparison.Ordinal) ? $"{name}.WAV" : $"SOUND/{name}.WAV", PcmAudio.ReadWave);
             _effects[name] = effect;
         }
 

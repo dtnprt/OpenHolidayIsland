@@ -912,8 +912,8 @@ Summe: `0x9FAD5` ist der Anfang der Inselliste.
 | `0x9FAD5` | Listen: Inseln, Häuser, übrige Gebäude, Baustellen (`1068:32B5`), mit Schleifen |
 | dahinter | Parameter 824 Bytes (`1010:0D4C`), Gewichte 0x180 (`1008:539F`), Blöcke 0xFA28, 0x1D60, 0x194, 0xBA0 (`1088:8A07`), 0x780, 0x100 ×6 und 0x215 (`10A8:32EC`), Tabellen 0x140/0x1B0/0x140/0x1B0/0x318/0x240 (`1050:313A`), 0x854, 0x3C28 (`1070:3BF8`), 0x1CD8 (`1048:25EA`), 0x19B Wirtschaft (`1078:34AD`) und 0x15E (`10A0:23C9`); Schleifenlängen noch nicht aufgelöst |
 
-**Folgerung:** Alle mitgelieferten Dateien (`.HIS`, `.MAP`, auch `installdir/MAPS/LAST.MAP`) sind Startzustände am 1. Januar 1996,
-keine laufenden Spiele; `LAST.MAP` ist die zuletzt erzeugte Zufallsinsel. Für Datum, Gäste, laufende Aufträge und Gegnerzustand
+**Folgerung:** Alle mitgelieferten Dateien (`.HIS`, `.MAP`, auch `installdir/MAPS/LAST.MAP`) sind Startzustände (siehe unten:
+sie tragen ein eigenes Startdatum), keine laufenden Spiele; `LAST.MAP` ist die zuletzt erzeugte Zufallsinsel. Für Datum, Gäste, laufende Aufträge und Gegnerzustand
 fehlt deshalb eine Vergleichsdatei. Das Laden eines echten Spielstands lässt sich erst überprüfen, wenn einer vorliegt (im Original
 über „Speichern“ erzeugt). Der Leser für Listen und Konten (`LegacyScenarioState`) trägt schon für alle Startdateien.
 
@@ -937,3 +937,34 @@ aus derselben Ladeprozedur erzeugt) stimmt mit der hier abgezählten Blockfolge 
 Listen (Inseln 0x364, hier zweimal) und sechs Blöcke zu 0x100 behandelt dieses Projekt in eigenen Schleifen außerhalb der
 Tabelle. Es wurde nur dieses Datenlayout verglichen, kein Code übernommen (andere Lizenz).
 
+### Startdatum, Monatsrhythmus und Gegenprobe der Bilanz (2026-12-06, mit dem Referenzport unter Linux)
+
+- **Szenariostart** = Datei laden (`LoadMap`) plus Nacharbeit: Schwierigkeit (`DS:008C`), Höchstschuld `DS:64CE` (leicht ×2, schwer ÷2),
+  Startgeld `DS:64D6` = Höchstschuld / 2, Zahl der Computerspieler und Ereignisliste. **Das Datum bleibt das der Datei**, ebenso der
+  Versicherungsschalter `DS:0072` (nur das Erweiterungsszenario 6 setzt ihn zurück).
+- **Tageszähler** `DS:653A` (dword): in allen 13 Dateien 24162 Bytes vor dem Dateiende, Tag des Jahres 1996 (1 = 1. Januar):
+  GELD 6, KOENIG 16, OEKO 11, URLAUBER 29, SURFER 37, LUXUS 107, TUTORIAL 15. `DS:0072` (Versicherung) steht ein Byte vor der
+  Inselliste (`0x9FAD4`) und ist nur bei OEKO gesetzt. Beides wird jetzt gelesen (`LegacyScenarioState.StartDay`, `Insured`), das Spiel
+  beginnt am Tag der Datei und ohne die frühere Abrechnung zum 1. Januar.
+- **Monatsrhythmus des Originals:** Je Spieltag laufen fünf Monatsschritte (`1048`-unabhängig, `MonthStep`), ein Monat hat also
+  5 × Tage Schritte. Schritt `0x00` am 1. des Monats (Statistik leeren, Vermögen/Zinsen/Werbung/Versicherung buchen), `0x06..0x1E`
+  Gäste der Unterkünfte, `0x20` (am 7.) Ergebnis der Unterkünfte buchen, `0x32..0x48` Gäste der Betriebe, `0x4E` (am 16.)
+  Ergebnis der übrigen Betriebe buchen, `0x50/0x52` Abnutzung (17.), `0x58..0x5C` Ruf (19.-20.), `0x64` Prüfung der Spieler (am 25.),
+  `0x82/0x84` Preisanpassung der Gegner (28./29.). Der Schrittzähler wird aus der Datei geladen und läuft unabhängig vom Kalender
+  weiter; dadurch laufen bei einem Szenario, das mitten im Zyklus gespeichert wurde (OEKO: 11. Januar bei Schritt `0x20`), die ersten
+  Buchungen am 11. und 20. Januar und zählen nur die bis dahin angesammelten Werte (Einnahmen 0, Hotelunterhalt 1 651 000 statt 2 021 000 DM).
+  Wir buchen alles am 16. und ohne diesen Anlaufeffekt (offen, siehe TODO).
+- **Gegenprobe (Referenzport und eigene Simulation, OEKO, ohne Eingriff):** In jedem vollen Monat stimmen Unterkunftsertrag
+  (2 077 200 DM), Hotelunterhalt (2 021 000), Gastronomie (412 000 / 360 000), übrige Betriebe (1 363 580 / 941 000), Werbung (784 000),
+  Zinsen (49 990) und Versicherung samt Lebenshaltung (428 320) auf die Mark genau überein. Über vier Monate weicht die Summe um 0,2 % ab
+  (Buchungszeitpunkte innerhalb des Monats); die einmalige Anlaufabweichung im ersten Monat (Referenz -4,1 Mio. DM) erklärt sich aus dem
+  gespeicherten Schrittzähler und der Versicherung (389 090 statt 426 320 DM im ersten Monat). GELD, KOENIG, SURFER (keine Gebäude): -51 990 DM.
+- **Cheats:** Der Referenzport simuliert ohne Abweichungen vom Original; seine bewussten Abweichungen (`fixes.cpp`) betreffen nur Fenster,
+  Dateinamen und einen Absturz im Tutorial. Der Handicap-Ausgleich der Computerspieler (ein Sechstel bzw. Drittel ihrer Ausgaben
+  zurück, `DS:008C` = 1/2, `seg34:14e1`) ist Original und bei uns schon enthalten.
+
+
+
+## Gegnergeld im Vergleich mit dem Referenzport (2026-12-06)
+
+URLAUBER nach 385 Tagen: Referenzport Gegner 0,08 bis 1,3 Mio. DM (je nach Seed), eigene Fassung 0,35 bis 0,58 Mio. DM; die frühere Abweichung (4 bis 12 Mio.) bestätigt sich nicht. Die Original-KI baut keine Meeresbrücken (`ai.cpp` ohne Brückenpfad).

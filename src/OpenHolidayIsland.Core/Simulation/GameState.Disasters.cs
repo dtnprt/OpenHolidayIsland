@@ -54,6 +54,7 @@ public sealed partial class GameState
                     oil = coast;
                     Location.Influence(oil.Row, oil.Col, Tuning.OilLocation, radius: Tuning.OilRadius);
                     damage = OwnBuildingValue() / 100;
+                    AddOilSlicks(oil.Row, oil.Col);
                 }
 
                 break;
@@ -74,6 +75,7 @@ public sealed partial class GameState
         if (e.MessageBefore == OilNews && due.Row > 0)
         {
             Location.Influence(due.Row, due.Col, Tuning.OilLocation, remove: true, radius: Tuning.OilRadius);
+            RemoveOilSlicks();
         }
 
         if (due.Cost > 0)

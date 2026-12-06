@@ -58,4 +58,26 @@ public sealed class LegacyScenarioStateTests
         Assert.Null(LegacyScenarioState.TryRead(File(typeInGrid: 19)));
         Assert.Null(LegacyScenarioState.TryRead(new byte[100]));
     }
+
+    [Fact]
+    public void Insurance_and_start_day_are_read_at_the_original_offsets()
+    {
+        var file = File();
+        file[LegacyScenarioState.ListOffset - 1] = 1;
+        BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(file.Length - LegacyScenarioState.DayCounterFromEnd), 107);
+
+        var state = LegacyScenarioState.TryRead(file)!;
+
+        Assert.True(state.Insured);
+        Assert.Equal(107, state.StartDay); // 16 April 1996, as in the scenario "Luxus"
+    }
+
+    [Fact]
+    public void An_implausible_day_counter_is_ignored()
+    {
+        var state = LegacyScenarioState.TryRead(File())!;
+
+        Assert.Null(state.StartDay);
+        Assert.False(state.Insured);
+    }
 }

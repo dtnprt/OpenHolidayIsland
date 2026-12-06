@@ -42,6 +42,12 @@ public sealed record BuildingType(
 /// <summary>Terrain-like tile entry (GROUNPOS/GFXPOS/STRASPOS/FLUSSPOS): height, x, y, width, mask x, mask y.</summary>
 public sealed record TileSprite(int Height, int X, int Y, int Width, int MaskX, int MaskY);
 
+/// <summary>
+/// One picture of <c>ANIMDAT1.DAT</c> (figures): size, position of the picture and of its mask in the atlas
+/// <see cref="Page"/> (same ids as <see cref="AtlasLibrary.AtlasFiles"/>).
+/// </summary>
+public sealed record AnimationFrame(int Height, int Width, int X, int Y, int MaskX, int MaskY, int Page);
+
 /// <summary>One entry of <c>GROUNDNR.DAT</c>: a shape maps to <see cref="Count"/> variants beginning at <see cref="First"/>.</summary>
 public readonly record struct GroundVariantRange(int Count, int First);
 
@@ -72,8 +78,10 @@ public sealed class GraphicsTables
         IReadOnlyList<TileSprite> groundSprites,
         IReadOnlyList<GroundVariantRange> groundRanges,
         IReadOnlyList<TileSprite> roadSprites,
-        IReadOnlyList<TileSprite> riverSprites)
+        IReadOnlyList<TileSprite> riverSprites,
+        IReadOnlyList<AnimationFrame> animationFrames)
     {
+        AnimationFrames = animationFrames;
         BuildingSprites = buildingSprites;
         BuildingTypes = buildingTypes;
         GroundSprites = groundSprites;
@@ -81,6 +89,9 @@ public sealed class GraphicsTables
         RoadSprites = roadSprites;
         RiverSprites = riverSprites;
     }
+
+    /// <summary>The pictures of the moving figures (ANIMDAT1.DAT), index = frame number of a figure.</summary>
+    public IReadOnlyList<AnimationFrame> AnimationFrames { get; }
 
     public IReadOnlyList<BuildingSprite> BuildingSprites { get; }
 
@@ -146,7 +157,19 @@ public sealed class GraphicsTables
         var roads = ReadTileRows(installation, "STRASPOS.DAT", 45);
         var rivers = ReadTileRows(installation, "FLUSSPOS.DAT", 40);
 
-        return new GraphicsTables(hausPos, hausNr, groundPos, groundNr, roads, rivers);
+        AnimationFrame[] frames;
+        try
+        {
+            frames = ReadRows(installation, "ANIMDAT1.DAT", 11, 687)
+                .Select(r => new AnimationFrame(r.Values[0], r.Values[1], r.Values[2], r.Values[3], r.Values[4], r.Values[5], r.Values[10]))
+                .ToArray();
+        }
+        catch (FileNotFoundException)
+        {
+            frames = []; // a data set without figures still plays
+        }
+
+        return new GraphicsTables(hausPos, hausNr, groundPos, groundNr, roads, rivers, frames);
     }
 
     private static string? StripIndexPrefix(string? annotation)

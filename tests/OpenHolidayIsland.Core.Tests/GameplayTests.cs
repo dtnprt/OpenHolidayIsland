@@ -290,4 +290,249 @@ public sealed class GameplayTests
 
         Assert.Equal(state.ActiveSabotage, data.Sabotage);
     }
+
+    private static (int Row, int Col) OpenSea(GameState state)
+    {
+        var grids = state.Session.RuntimeGrids;
+        for (var r = 60; r < 200; r++)
+        {
+            for (var c = 60; c < 200; c++)
+            {
+                if (grids[1].GetValue(r, c) == 2 && grids[3].GetValue(r, c) == 16)
+                {
+                    return (r, c);
+                }
+            }
+        }
+
+        return (0, 0);
+    }
+
+    [Fact]
+    public void A_shark_fin_swims_where_the_saboteur_let_it_loose_and_leaves_with_him()
+    {
+        if (Start("KOENIG") is not { } state)
+        {
+            return;
+        }
+
+        state.Borrow(state.MaxDebt);
+        var (row, col) = OpenSea(state);
+        Assert.Equal(SabotageResult.Done, state.Sabotage(SabotageKind.Shark, row, col));
+
+        Days(state, 3);
+        Assert.Contains(state.Figures, f => f.Kind == FigureKind.Shark && f.Row == row && f.Col == col);
+
+        Days(state, 125); // the shark stays for 120 days
+        Assert.DoesNotContain(state.Figures, f => f.Kind == FigureKind.Shark);
+    }
+
+    [Fact]
+    public void Whales_turn_up_near_the_view_and_keep_to_open_water()
+    {
+        if (Start("KOENIG") is not { } state)
+        {
+            return;
+        }
+
+        state.FigureFocus = OpenSea(state);
+        var seen = false;
+        for (var i = 0; i < 3000; i++)
+        {
+            state.AnimateFigures();
+            foreach (var whale in state.Figures.Where(f => f.Kind == FigureKind.Whale))
+            {
+                seen = true;
+                Assert.Equal(2, state.Session.RuntimeGrids[1].GetValue(whale.Row, whale.Col));
+            }
+        }
+
+        Assert.True(seen);
+    }
+
+    [Fact]
+    public void Boats_leave_the_harbours_near_the_view_and_stay_on_the_water()
+    {
+        foreach (var scenario in new[] { "KOENIG", "LUXUS", "URLAUBER", "SURFER" })
+        {
+            if (Start(scenario) is not { } state)
+            {
+                return;
+            }
+
+            var harbor = state.EnumerateBuildings().FirstOrDefault(b => b.Info.Category == BuildingCategory.Harbor);
+            if (harbor is null)
+            {
+                continue;
+            }
+
+            state.FigureFocus = (harbor.Row, harbor.Col);
+            var seen = 0;
+            for (var i = 0; i < 4000; i++)
+            {
+                state.AnimateFigures();
+                foreach (var boat in state.Figures.Where(f => f.Kind is FigureKind.BoatBlue or FigureKind.BoatRed))
+                {
+                    seen++;
+                    Assert.Equal(2, state.Session.RuntimeGrids[1].GetValue(boat.Row, boat.Col));
+                    Assert.InRange(boat.Frame, 0x123, 0x12b + 7);
+                }
+            }
+
+            Assert.True(seen > 100, $"{scenario}: boats seen {seen}");
+            return;
+        }
+    }
+
+    [Fact]
+    public void Planes_come_down_towards_an_airport_with_a_shadow_and_are_gone_after_landing()
+    {
+        foreach (var scenario in new[] { "KOENIG", "LUXUS", "URLAUBER", "SURFER", "GELD" })
+        {
+            if (Start(scenario) is not { } state)
+            {
+                return;
+            }
+
+            var airport = state.EnumerateBuildings().FirstOrDefault(b => b.Info.Category == BuildingCategory.Airport);
+            if (airport is null)
+            {
+                continue;
+            }
+
+            state.FigureFocus = (airport.Row, airport.Col);
+            var flights = 0;
+            var highest = 0;
+            var wasFlying = false;
+            for (var i = 0; i < 20000; i++)
+            {
+                state.AnimateFigures();
+                var plane = state.Figures.FirstOrDefault(f => f.Kind is >= FigureKind.PlaneA and <= FigureKind.PlaneC);
+                if (plane is not null)
+                {
+                    highest = Math.Max(highest, plane.Altitude);
+                    Assert.Contains(state.Figures, f => f.Kind == plane.Kind + 3 && f.Altitude == 0);
+                    wasFlying = true;
+                }
+                else if (wasFlying)
+                {
+                    flights++;
+                    wasFlying = false;
+                    Assert.DoesNotContain(state.Figures, f => f.Kind is >= FigureKind.ShadowA and <= FigureKind.ShadowA + 2);
+                }
+            }
+
+            Assert.True(flights > 0 && highest > 100, $"{scenario}: flights {flights}, highest {highest}");
+            return;
+        }
+
+        Assert.Fail("no scenario has an airport");
+    }
+
+    [Fact]
+    public void Ships_sail_to_a_harbour_wait_and_leave()
+    {
+        foreach (var scenario in new[] { "KOENIG", "LUXUS", "URLAUBER", "SURFER", "GELD", "OEKO" })
+        {
+            if (Start(scenario) is not { } state)
+            {
+                return;
+            }
+
+            var harbor = state.EnumerateBuildings().FirstOrDefault(b => b.Info.Category == BuildingCategory.Harbor);
+            if (harbor is null)
+            {
+                continue;
+            }
+
+            state.FigureFocus = (harbor.Row, harbor.Col);
+            var seen = false;
+            var gone = false;
+            for (var i = 0; i < 40000 && !gone; i++)
+            {
+                state.AnimateFigures();
+                var ship = state.Figures.Any(f => f.Kind is >= FigureKind.Ship1 and <= FigureKind.Ship3);
+                gone = seen && !ship;
+                seen |= ship;
+            }
+
+            Assert.True(gone, $"{scenario}: ship seen {seen}");
+            return;
+        }
+
+        Assert.Fail("no scenario has a harbour");
+    }
+
+    [Fact]
+    public void Cars_of_a_busy_business_drive_along_the_roads()
+    {
+        foreach (var scenario in new[] { "KOENIG", "LUXUS", "URLAUBER", "SURFER", "GELD", "OEKO" })
+        {
+            if (Start(scenario) is not { } state)
+            {
+                return;
+            }
+
+            var business = state.EnumerateBuildings().FirstOrDefault(b => b.Type is 0x1a or 0x0a or 0x1b);
+            if (business is null)
+            {
+                continue;
+            }
+
+            business.Utilisation = 90;
+            state.FigureFocus = (business.Row, business.Col);
+            var moved = false;
+            (int, int, int, int)? last = null;
+            for (var i = 0; i < 2000; i++)
+            {
+                state.AnimateFigures();
+                var car = state.Figures.FirstOrDefault(f => f.Kind is >= FigureKind.Car1 and <= FigureKind.Car6);
+                if (car is null)
+                {
+                    continue;
+                }
+
+                var now = (car.Row, car.Col, car.OffsetX, car.OffsetY);
+                moved |= last is { } l && l != now;
+                last = now;
+                Assert.True(state.IsRoad(car.Row, car.Col), $"{scenario}: car off the road at {car.Row},{car.Col}");
+            }
+
+            Assert.True(moved, $"{scenario}: no car moved");
+            return;
+        }
+
+        Assert.Fail("no scenario has a vehicle business");
+    }
+
+    [Theory]
+    [InlineData("KOENIG")]
+    [InlineData("LUXUS")]
+    [InlineData("URLAUBER")]
+    [InlineData("SURFER")]
+    [InlineData("GELD")]
+    [InlineData("OEKO")]
+    public void Every_scenario_runs_for_two_years_with_figures_and_opponents(string scenario)
+    {
+        if (Start(scenario) is not { } state)
+        {
+            return;
+        }
+
+        var (row, col) = state.EnumerateBuildings().Select(b => (b.Row, b.Col)).FirstOrDefault();
+        state.FigureFocus = (row, col);
+        for (var day = 0; day < 730; day++)
+        {
+            state.AdvanceDay();
+            for (var i = 0; i < 10; i++)
+            {
+                state.AnimateFigures();
+            }
+
+            Assert.InRange(state.Figures.Count, 0, 60);
+        }
+
+        Assert.True(state.Date.Year >= 1997, $"{scenario}: {state.Date}");
+        Assert.All(state.Figures, f => Assert.True(f.Row is >= 0 and <= 250 && f.Col is >= 0 and <= 250));
+    }
 }

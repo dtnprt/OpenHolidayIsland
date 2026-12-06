@@ -25,6 +25,9 @@ public sealed class LegacyScenarioState
 
     public const int Owners = 8;
 
+    /// <summary>The day counter (<c>DS:653A</c>, day of 1996, 1 = 1 January) lies this many bytes before the end of the file.</summary>
+    public const int DayCounterFromEnd = 24162;
+
     /// <summary>Categories of the build menu and entries per category.</summary>
     public const int MenuCategories = 12;
 
@@ -51,8 +54,12 @@ public sealed class LegacyScenarioState
     private LegacyScenarioState(
         IReadOnlyList<LegacyBuildingState> buildings,
         IReadOnlyList<LegacyOwnerState> owners,
-        IReadOnlyList<IReadOnlyList<IReadOnlyList<int>>>? menu)
+        IReadOnlyList<IReadOnlyList<IReadOnlyList<int>>>? menu,
+        bool insured,
+        int? startDay)
     {
+        Insured = insured;
+        StartDay = startDay;
         Buildings = buildings;
         OwnerStates = owners;
         BuildMenu = menu;
@@ -63,6 +70,12 @@ public sealed class LegacyScenarioState
     /// Null if the file holds none.
     /// </summary>
     public IReadOnlyList<IReadOnlyList<IReadOnlyList<int>>>? BuildMenu { get; }
+
+    /// <summary>The disaster insurance is switched on (<c>DS:0072</c>, the byte in front of the island list).</summary>
+    public bool Insured { get; }
+
+    /// <summary>Day of 1996 the file was saved on (1 = 1 January); null if the value is not plausible.</summary>
+    public int? StartDay { get; }
 
     public IReadOnlyList<LegacyBuildingState> Buildings { get; }
 
@@ -104,7 +117,13 @@ public sealed class LegacyScenarioState
 
         return owners.Any(o => o.Advertising > 7 || o.Reputation > 100)
             ? null
-            : new LegacyScenarioState(buildings, owners, TryReadMenu(file[..accounts], position));
+            : new LegacyScenarioState(buildings, owners, TryReadMenu(file[..accounts], position), file[ListOffset - 1] != 0, ReadDay(file));
+    }
+
+    private static int? ReadDay(ReadOnlySpan<byte> file)
+    {
+        var day = BinaryPrimitives.ReadInt32LittleEndian(file[(file.Length - DayCounterFromEnd)..]);
+        return day is >= 1 and <= 366 ? day : null;
     }
 
     // Behind the building lists follows the list of construction sites and, a fixed distance after it, the

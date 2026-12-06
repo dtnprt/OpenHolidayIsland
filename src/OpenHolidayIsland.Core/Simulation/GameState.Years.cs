@@ -71,6 +71,7 @@ public sealed partial class GameState
         }
 
         AdvertisingLevel = _advertising[PlayerOwner];
+        Insured = state.Insured;
         foreach (var record in state.Buildings)
         {
             if (BuildingAt(record.Row, record.Col) is not { } building || building.Type != record.Type

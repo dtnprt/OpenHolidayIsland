@@ -206,14 +206,39 @@ public sealed partial class MainWindow : UiWindow
 
         _lastPainted = cell;
         _painting = Tool is ToolKind.Road or ToolKind.Demolish;
+        if (Tool == ToolKind.Road && _state.Session.RuntimeGrids[1].GetValue(cell.Row, cell.Col) is 2 or 3)
+        {
+            _bridgeStart = cell; // a road that starts on water is a bridge, laid when the button is let go
+            return;
+        }
+
         Apply(cell.Row, cell.Col);
     }
 
-    public void MapReleased() => _painting = false;
+    public void MapReleased()
+    {
+        _painting = false;
+        if (_bridgeStart is { } start)
+        {
+            _bridgeStart = null;
+            var end = HoverCell() ?? _lastPainted;
+            var result = _state.BuildBridge(start, end);
+            if (result == BuildResult.Ok)
+            {
+                Ui.PlaySound("STRASB8B");
+            }
+            else
+            {
+                Ui.ShowError(result, true);
+            }
+        }
+    }
+
+    private (int Row, int Col)? _bridgeStart;
 
     public void MouseMoved()
     {
-        if (_painting && HoverCell() is { } cell && cell != _lastPainted)
+        if (_painting && _bridgeStart is null && HoverCell() is { } cell && cell != _lastPainted)
         {
             var step = (cell.Row - _lastPainted.Row, cell.Col - _lastPainted.Col);
             _lastPainted = cell;
@@ -258,7 +283,7 @@ public sealed partial class MainWindow : UiWindow
 
                 break;
             case ToolKind.Demolish:
-                if (_state.IsRoad(row, col) ? _state.RemoveRoad(row, col) : _state.Demolish(row, col))
+                if (_state.IsSeaBridge(row, col) ? _state.RemoveSeaBridge(row, col) : _state.IsRoad(row, col) ? _state.RemoveRoad(row, col) : _state.Demolish(row, col))
                 {
                     Ui.PlaySound("ABRIS18B");
                 }
@@ -625,7 +650,7 @@ public sealed partial class MainWindow : UiWindow
         {
             ToolKind.Sabotage => _state.CanSabotage(SabotageKind, row, col) == SabotageResult.Done,
             ToolKind.Road => _state.CanBuildRoad(row, col) == BuildResult.Ok,
-            ToolKind.Demolish => _state.IsRoad(row, col) || _state.CanDemolish(row, col) == BuildResult.Ok,
+            ToolKind.Demolish => _state.IsRoad(row, col) || _state.IsSeaBridge(row, col) || _state.CanDemolish(row, col) == BuildResult.Ok,
             ToolKind.Raise => _state.ChangeHeight(row, col, 1, apply: false) == BuildResult.Ok,
             _ => _state.ChangeHeight(row, col, -1, apply: false) == BuildResult.Ok,
         };

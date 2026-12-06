@@ -381,6 +381,91 @@ public sealed class GameStateTests : IDisposable
         Assert.Equal(BuildResult.Ok, _state.BuildRoad(60, 61, (0, 1)));
     }
 
+    private void Channel(int row, int firstCol, int lastCol, bool alongRows = false)
+    {
+        var grids = _session.RuntimeGrids;
+        for (var i = firstCol; i <= lastCol; i++)
+        {
+            var (r, c) = alongRows ? (i, row) : (row, i);
+            grids[1].SetValue(r, c, 2);
+            grids[3].SetValue(r, c, 16);
+        }
+
+        var (r1, c1) = alongRows ? (firstCol, row) : (row, firstCol);
+        var (r2, c2) = alongRows ? (lastCol, row) : (row, lastCol);
+        grids[3].SetValue(r1, c1, (byte)(alongRows ? 0 : 3));
+        grids[3].SetValue(r2, c2, (byte)(alongRows ? 2 : 1));
+    }
+
+    [Fact]
+    public void A_sea_bridge_follows_the_original_tiles_between_two_facing_ramps()
+    {
+        // Values taken from the reference run on GELD.HIS: ramps 98/96 (shape + 95), plain deck 100 variant 5.
+        Channel(90, 47, 50);
+        var before = _state.Money;
+
+        Assert.Equal(BuildResult.Ok, _state.BuildBridge((90, 47), (90, 50)));
+
+        var grids = _session.RuntimeGrids;
+        Assert.Equal([98, 100, 100, 96], Enumerable.Range(47, 4).Select(c => (int)grids[1].GetValue(90, c)));
+        Assert.Equal([5, 5], [grids[4].GetValue(90, 48), grids[4].GetValue(90, 49)]);
+        Assert.All(Enumerable.Range(47, 4), c => Assert.Equal(52, grids[2].GetValue(90, c)));
+        Assert.Equal(before - (4 * _state.Economy.RoadCost), _state.Money);
+    }
+
+    [Fact]
+    public void Taking_down_a_sea_bridge_removes_all_of_it_for_nothing()
+    {
+        Channel(95, 60, 66, alongRows: true);
+        _state.BuildBridge((60, 95), (66, 95));
+        var money = _state.Money;
+
+        Assert.True(_state.RemoveSeaBridge(63, 95));
+
+        var grids = _session.RuntimeGrids;
+        Assert.All(Enumerable.Range(60, 7), r => Assert.Equal(2, grids[1].GetValue(r, 95)));
+        Assert.All(Enumerable.Range(60, 7), r => Assert.Equal(0, grids[5].GetValue(r, 95)));
+        Assert.Equal(money, _state.Money);
+    }
+
+    [Fact]
+    public void A_sea_bridge_along_the_rows_uses_the_straight_piece()
+    {
+        Channel(95, 60, 66, alongRows: true);
+
+        Assert.Equal(BuildResult.Ok, _state.BuildBridge((60, 95), (66, 95)));
+
+        var grids = _session.RuntimeGrids;
+        Assert.Equal([95, 99, 99, 99, 99, 99, 97], Enumerable.Range(60, 7).Select(r => (int)grids[1].GetValue(r, 95)));
+        Assert.Equal(4, grids[4].GetValue(63, 95));
+    }
+
+    [Fact]
+    public void A_sea_bridge_needs_ramps_that_face_each_other()
+    {
+        Channel(90, 47, 50);
+        _session.RuntimeGrids[3].SetValue(90, 50, 16);
+
+        Assert.Equal(BuildResult.NotFlat, _state.BuildBridge((90, 47), (90, 50)));
+    }
+
+    [Fact]
+    public void A_road_crosses_a_river_at_a_right_angle_and_turns_it_into_a_bridge()
+    {
+        var grids = _session.RuntimeGrids;
+        grids[1].SetValue(70, 100, 61); // a river running along the rows
+
+        Assert.Equal(BuildResult.BadGround, _state.BuildRoad(70, 100, (1, 0)));
+        Assert.Equal(BuildResult.Ok, _state.BuildRoad(70, 100, (0, 1)));
+
+        Assert.Equal(56, grids[1].GetValue(70, 100));
+        Assert.Equal(11, grids[2].GetValue(70, 100));
+        Assert.Equal(1, grids[4].GetValue(70, 100));
+        Assert.True(_state.IsRoad(70, 100));
+        Assert.True(_state.RemoveRoad(70, 100));
+        Assert.Equal(61, grids[1].GetValue(70, 100));
+    }
+
     [Fact]
     public void Roads_cannot_cross_water_or_buildings()
     {

@@ -76,6 +76,66 @@ switch (args.Length > 0 ? args[0] : "")
             PngEncoder.Save(args[3], atlases.GetSprite(type.AtlasId, sp));
             break;
         }
+    case "ledger": // ledger <install> <scenario> <days>  -- the books of the current year after some days without intervention
+        {
+            var s = GameSession.Start(args[1], args[2]);
+            var tables = GraphicsTables.Load(s.Installation);
+            var rules = OpenHolidayIsland.Core.Simulation.GameRules.Load(s.Installation, tables, s.BuildingCatalog);
+            var state = new OpenHolidayIsland.Core.Simulation.GameState(s, rules);
+            for (var day = 0; day < int.Parse(args[3]); day++)
+            {
+                state.AdvanceDay();
+            }
+
+            Console.WriteLine($"{state.Date} money {state.Money} guests {state.Guests} loan {state.Loan}");
+            foreach (var item in Enum.GetValues<OpenHolidayIsland.Core.Simulation.LedgerItem>())
+            {
+                Console.WriteLine($"  {item,-18} {state.CurrentYear[item]}");
+            }
+
+            var cellsByOwner = new int[9];
+            for (var r = 1; r <= 249; r++)
+            {
+                for (var c = 1; c <= 249; c++)
+                {
+                    var type = s.RuntimeGrids[2].GetValue(r, c);
+                    if (type is not (255 or 12) && s.RuntimeGrids[5].GetValue(r, c) is > 0 and < 9 and var owner)
+                    {
+                        cellsByOwner[owner]++;
+                    }
+                }
+            }
+
+            var seen = new HashSet<object>();
+            var stats = new Dictionary<int, (int N, long Cap, long Vis, long Inc, long Cost, long OCap, long OInc, long OCost)>();
+            for (var r = 1; r <= 249; r++)
+            {
+                for (var c = 1; c <= 249; c++)
+                {
+                    if (state.BuildingAt(r, c) is { } b && seen.Add(b))
+                    {
+                        stats.TryGetValue(b.Owner, out var t);
+                        t.N++;
+                        if (b.Info.IsLodging) { t.Cap += b.Info.Capacity; t.Vis += b.Visitors; t.Inc += b.LastIncome; t.Cost += b.LastCost; }
+                        else { t.OCap += b.Info.Capacity; t.OInc += b.LastIncome; t.OCost += b.LastCost; }
+                        stats[b.Owner] = t;
+                    }
+                }
+            }
+
+            foreach (var (owner, t) in stats.OrderBy(k => k.Key))
+            {
+                Console.WriteLine($"  owner {owner}: {t.N} buildings, lodging cap {t.Cap} visitors {t.Vis} income {t.Inc} cost {t.Cost}; others cap {t.OCap} income {t.OInc} cost {t.OCost}");
+            }
+
+            Console.WriteLine("  building cells by owner: " + string.Join(' ', cellsByOwner.Select((n, i) => $"{i}:{n}")));
+            foreach (var o in state.Opponents)
+            {
+                Console.WriteLine($"  opponent {o.Owner}: money {o.Money} loan {o.Loan} buildings {o.Buildings} beds {o.Beds} bankrupt {o.Bankrupt}");
+            }
+
+            break;
+        }
     case "cells": // cells <install> <scenario>  -- list interesting cells
         {
             var s = GameSession.Start(args[1], args[2]);

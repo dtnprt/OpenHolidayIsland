@@ -476,22 +476,71 @@ public sealed partial class GameState
         }
     }
 
-    private void SettleBuildings()
+    private (long Guests, long[] ByClass)[]? _lodgingGuests;
+    private long _lodgingIncome, _lodgingCosts, _lodgingBeds, _lodgingGuestCount;
+
+    /// <summary>The 7th: guests choose their lodgings, rent and upkeep of the lodgings are booked (phases 0x06..0x20).</summary>
+    private void SettleLodging()
     {
         var islands = SurveyIslands();
         foreach (var island in islands)
         {
             RateIsland(island);
-        }
-
-        foreach (var island in islands)
-        {
             Accommodate(island);
-            Serve(island);
         }
 
+        _lodgingGuests = islands.Select(i => (i.Guests, i.GuestsByClass)).ToArray();
+        (_lodgingIncome, _lodgingCosts, _lodgingBeds, _lodgingGuestCount) = BookBuildings(lodging: true);
+        Guests = (int)_lodgingGuestCount;
+    }
+
+    /// <summary>The 16th: customers of everything else, their results, wear, reputation, prices (phases 0x32..0x84).</summary>
+    private void SettleBuildings()
+    {
+        var islands = SurveyIslands();
+        var stored = _lodgingGuests is { } known && known.Length == islands.Count ? known : null;
+        for (var i = 0; i < islands.Count; i++)
+        {
+            RateIsland(islands[i]);
+            if (stored is null)
+            {
+                Accommodate(islands[i]); // no 7th has passed yet (a scenario that starts later in the month)
+            }
+            else
+            {
+                (islands[i].Guests, islands[i].GuestsByClass) = stored[i];
+            }
+
+            Serve(islands[i]);
+        }
+
+        if (stored is null)
+        {
+            (_lodgingIncome, _lodgingCosts, _lodgingBeds, _lodgingGuestCount) = BookBuildings(lodging: true, book: false);
+        }
+
+        var (income, costs, _, _) = BookBuildings(lodging: false);
+        income += _lodgingIncome;
+        costs += _lodgingCosts;
+        var beds = _lodgingBeds;
+        var guests = _lodgingGuestCount;
+        Guests = (int)guests;
+        _greenQuality = islands.Sum(i => (long)i.Area) is > 0 and var land
+            ? (int)(islands.Sum(i => (long)i.GreenQuality * i.Area) / land)
+            : Neutral;
+        Decay();
+        UpdateReputations();
+        AdjustOpponentPrices();
+        CloseBankruptOpponents();
+        _lodgingGuests = null;
+        LastReport = new MonthlyReport(Date, income, costs, (int)beds, Guests, beds == 0 ? 0 : (double)guests / beds);
+    }
+
+    /// <summary>Works out and books the result of the lodgings or of all other buildings of every owner.</summary>
+    private (long Income, long Costs, long Beds, long Guests) BookBuildings(bool lodging, bool book = true)
+    {
         long income = 0, costs = 0, beds = 0, guests = 0;
-        foreach (var building in EnumerateBuildings())
+        foreach (var building in EnumerateBuildings().Where(b => b.Info.IsLodging == lodging))
         {
             var info = building.Info;
             building.Utilisation = info.Capacity > 0 ? (int)(building.Visitors * 100L / info.Capacity) : 0;
@@ -502,7 +551,7 @@ public sealed partial class GameState
             building.LastCost = info.MonthlyCost;
             if (building.Owner != PlayerOwner)
             {
-                if (OpponentOf(building.Owner) is { Bankrupt: false } opponent)
+                if (book && OpponentOf(building.Owner) is { Bankrupt: false } opponent)
                 {
                     Charge(opponent, building.LastIncome);
                     Charge(opponent, -building.LastCost);
@@ -511,9 +560,13 @@ public sealed partial class GameState
                 continue;
             }
 
-            var item = IncomeItem(info.Category);
-            Book(item, building.LastIncome);
-            Book(item + (LedgerItem.CostHouses - LedgerItem.IncomeHouses), -building.LastCost);
+            if (book)
+            {
+                var item = IncomeItem(info.Category);
+                Book(item, building.LastIncome);
+                Book(item + (LedgerItem.CostHouses - LedgerItem.IncomeHouses), -building.LastCost);
+            }
+
             income += building.LastIncome;
             costs += building.LastCost;
             if (info.IsLodging)
@@ -523,15 +576,7 @@ public sealed partial class GameState
             }
         }
 
-        Guests = (int)guests;
-        _greenQuality = islands.Sum(i => (long)i.Area) is > 0 and var land
-            ? (int)(islands.Sum(i => (long)i.GreenQuality * i.Area) / land)
-            : Neutral;
-        Decay();
-        UpdateReputations();
-        AdjustOpponentPrices();
-        CloseBankruptOpponents();
-        LastReport = new MonthlyReport(Date, income, costs, (int)beds, Guests, beds == 0 ? 0 : (double)guests / beds);
+        return (income, costs, beds, guests);
     }
 
     /// <summary>Phases 0x50 and 0x52.</summary>

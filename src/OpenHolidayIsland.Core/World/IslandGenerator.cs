@@ -8,13 +8,13 @@ public enum IslandShape
 }
 
 /// <summary>Options of the start dialog: shape, relief and land amount (0 low .. 2 high).</summary>
-public sealed record IslandOptions(IslandShape Shape = IslandShape.Archipelago, int Relief = 1, int Land = 1, int Seed = 1996);
+public sealed record IslandOptions(IslandShape Shape = IslandShape.Archipelago, int Relief = 1, int Land = 1, int Seed = 1996, int Rivers = 2);
 
 /// <summary>
 /// Creates a new island map for a standard game. This is <b>not the original generator</b> (not reverse
 /// engineered); it only follows the verified map rules: vertex heights differ by at most one between
-/// neighbours, shapes follow from the corners, sea at height 0, sand low, grass higher up. Rivers are not
-/// generated.
+/// neighbours, shapes follow from the corners, sea at height 0, sand low, grass higher up. Rivers are cut
+/// by <see cref="RiverGenerator"/> in the way the original lets them flow.
 /// </summary>
 public static class IslandGenerator
 {
@@ -30,6 +30,7 @@ public static class IslandGenerator
         ArgumentNullException.ThrowIfNull(options);
         var random = new Random(options.Seed);
         var heights = Heights(options, random);
+        var rivers = RiverGenerator.Run(heights, options.Rivers, random);
 
         for (var r = LegacyMapGrid.FirstPlayableCoordinate; r <= Last; r++)
         {
@@ -39,13 +40,19 @@ public static class IslandGenerator
                 var min = Math.Min(Math.Min(a, b), Math.Min(d, e));
                 var max = Math.Max(Math.Max(a, b), Math.Max(d, e));
                 var ground = min == 0 ? 2 : max <= 2 ? 0 : min >= 3 ? 1 : 4;
+                var river = 0;
+                if (rivers.TryGetValue((r, c), out river))
+                {
+                    ground = river;
+                }
+
                 var shape = Terrain.ShapeFor(a, b, d, e);
                 grids[0].SetValue(r, c, (byte)e);
                 grids[1].SetValue(r, c, (byte)ground);
                 grids[3].SetValue(r, c, (byte)(shape < 0 ? Terrain.FlatShape : shape));
                 var palm = ground is 0 or 1 && random.Next(100) < (ground == 0 ? 7 : 5);
                 grids[2].SetValue(r, c, palm ? Palm : NoBuilding);
-                grids[4].SetValue(r, c, (byte)random.Next(palm ? 8 : 240));
+                grids[4].SetValue(r, c, (byte)(river > 0 ? 0 : random.Next(palm ? 8 : 240)));
                 grids[5].SetValue(r, c, 0);
                 grids[6].SetValue(r, c, 0);
                 grids[7].SetValue(r, c, NoBuilding);

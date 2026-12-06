@@ -27,7 +27,9 @@ Stand 2026-12-03. Test-Spielstände für den Ablauf: `dotnet run --project src/O
 
 - [x] Monatsabrechnung aus dem Code: Gäste je Insel, Transport, Inselqualität, Ruf, Preise, Verfall, Kosten (`ANALYSE.md`)
 - [x] Schwierigkeitsgrade, Jahreswechsel, Szenarioziele, Ereignislisten der sechs Szenarien
-- [ ] Balance gegen das laufende Original vergleichen (gleiches Szenario, gleiche Eingaben, Monatsbilanz)
+- [x] Balance gegen das Original geprüft (Referenzport, `private/ref`): OEKO in vollen Monaten auf die Mark gleich, GELD/KOENIG/SURFER -51 990 DM
+- [ ] Monatsrhythmus des Originals: Unterkünfte am 7., übrige Betriebe am 16., Kosten am 1., Schrittzähler aus der Datei (Anlaufeffekt im ersten Monat); heute alles am 16.
+- [x] Startdatum und Versicherungsschalter aus der Szenariodatei (Tageszähler 24162 Bytes vor dem Ende)
 - [x] Straßenanschluss nach Original (`1030:1706`)
 - [x] Anfangswerte (Zustand, Preise, Sterne, Werbung, Ruf) aus der `.HIS` lesen
 - [x] Szenario 1, 4, 6: zwölf Gebäudetypen aus dem Baumenü streichen (`1000:21A0`)
@@ -38,14 +40,22 @@ Stand 2026-12-03. Test-Spielstände für den Ablauf: `dotnet run --project src/O
 - [x] Untergrund je Gebäude (`HAUSDATA` Feld 7: Sand/Gras) auch für den Spieler prüfen
 - [x] Auktionen mit Mitbietern, Sabotage, Wirkung von Wettbewerben und Katastrophen
 - [ ] Test des Ablaufs von Hand mit den Test-Spielständen
-- [ ] Auktionator: Mund, Augen, Brauen, Hammer und Hand laufen (kopflos geprüft, `auction=GRUPPE` im UI-Werkzeug); offen: Sprachaufrufe (Klang `0x1A`..`0x1C`), Hände der Bieter (`AUKTHAND`), Animation der modernen Oberfläche
-- [ ] Ölteppich, Hai und Flugzeuge als Figuren; Option „Auktion wartet“
+- [x] Auktion: Zurufe „zum ersten/zweiten/dritten“ (`SPRADEU1/ZUM1..3`), Hammerklang `AUKHA8B`, Hände der Bieter (`AUKTHAND`, 22 Schritte wie `seg6:15ef`)
+- [ ] Auktion: Animation der modernen Oberfläche; Hände nur aus dem Code geprüft (kein Bildschirmfoto mit Geboten)
+- [x] Figurenebene (`Figure`, ANIMDAT1, Atlanten GRANIM2/AUTO/GROUNDAN): Wale, Haie (Sabotage) und Ölteppiche (Ölkatastrophe) laufen im Takt von zehn Schritten je Sekunde
+- [x] Boote (0x20/0x21, Pfade aus ANIMDAT4) an Häfen und landende Flugzeuge mit Schatten (Arten 7..9) an Flughäfen; vereinfacht: Flugbahn gerade, nicht die Bahnen des Originals
+- [x] Schiffe (0x22..0x24) fahren gerade auf einen Hafen zu, warten und fahren zurück (vereinfacht: kein Start an der Kartenecke; nur im Test geprüft)
+- [x] Autos (0x11..0x16) der Betriebe Fahrradverleih/Autosalon/… fahren von Zelle zu Zelle auf Straßen, Anzahl nach Auslastung (vereinfacht: ohne Fahrspuren und Fahrwegtabellen des Originals, Blickrichtung der Bilder nicht im Bild geprüft)
+- [ ] Weitere Figuren: Besucher, Bauarbeiter, Hubschrauber, Start der Flugzeuge, Bahnen der Flugzeuge wie im Original; Option „Auktion wartet“
 - [x] Erweiterungsszenarien: Ziele, `EREIGN7-12`, Baumenü aus der `.HIS`, Startdialoge, Abspannfilme, Löschen
 - [ ] Erweiterungsszenarien von Hand durchspielen (Ziele sind nur kurz kopflos geprüft)
-- [ ] Brücken: Das Original plant Straßen mit einem Wegsucher (`1080:3216`) und legt Brücken dabei selbst an, Notizen in `ANALYSE.md` („Brücken“); nachbauen und Straßenwerkzeug umstellen
+- [x] Brücken: Flussbrücken (Straße über Boden 0x3B..0x3E im rechten Winkel) und Meeresbrücken (Ziehen von einer Wasserrampe zur gegenläufigen am anderen Ufer, Boden 95..100) wie im Original, gegen den Referenzport geprüft; die Wegsuche gibt es dort nicht, das Original legt gerade Linien
+- [x] Meeresbrücken abreißen (ganze Brücke, kostenlos wie im Original)
+- [x] Computergegner bauen keine Brücken: die Original-KI (`ai.cpp`) kennt keine; nichts zu tun
 - [ ] Kartendrehung, Figuren und Animationen
 - [ ] Fundament-Sprites an Hängen
-- [ ] Originaler Inselgenerator mit Flüssen für das Standardspiel
+- [x] Flüsse im Inselgenerator (Fließregeln und Kacheln des Originals, Richtung zum Meer gelenkt); Rest des Generators (Formen, Hügel nach `MAPERSTE.DAT`) bleibt unser eigener
+- [ ] Inselformen nach `MAPERSTE.DAT`; Einstellung „Flüsse“ nur im modernen Startdialog möglich (der klassische Dialog hat im Original keinen Regler dafür, Zahl bleibt `IslandOptions.Rivers` = 2)
 
 ## Erweiterung (Reste)
 
@@ -171,6 +181,12 @@ Originaldaten selbst auf die SD-Karte (wie am PC, nichts davon gehört in das Pa
   Zeiger (Tippen, Ziehen, Zwei-Finger-Zoom); Eingaberegeln liegen schon im Kern (`Platform/`), nur eine Zuordnung nötig
 - [ ] Speicher und Zeit: 4 GB Arbeitsspeicher, Atlanten und Filme nicht komplett vorhalten; Filme (Cinepak) und
   SoundFont-Musik auf der Konsole messen
+- [ ] Gamepad-Oberfläche: das ganze Spiel ohne Maus und Tastatur bedienbar (für die Switch, aber auch am PC mit Controller):
+  Fokus statt Mauszeiger in allen Fenstern (Richtungstasten/linker Stick springen zwischen Schaltflächen, A = klicken,
+  B = zurück/schließen, X/Y = Bauen/Abriss usw.), Kartenzeiger mit Stick und Rasteraufnahme auf Zellen, Schultertasten für
+  Werkzeugwechsel und Zoom, Radialmenü oder Schnellleiste für die Werkzeuge, Hinweisleiste mit den belegten Tasten, größere
+  Schaltflächen und Schrift (Handheld 720p), Texteingabe über eine Bildschirmtastatur, Belegung einstellbar
+- [ ] Gamepad-Tests: Fokusreihenfolge jedes Fensters ohne Maus erreichbar, kein Fenster ohne Ausweg (B schließt immer)
 - [ ] Daten: Suchpfad `sdmc:/switch/OpenHolidayIsland/`, Spielstände und Einstellungen dort; Datenprüfung beim Start
 - [ ] Paketierung: `.nro` mit Symbol (aus den Logos), Bauskript im Repository, keine Originaldaten
 

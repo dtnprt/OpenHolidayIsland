@@ -16,9 +16,12 @@ public sealed class AtlasLibrary
         [0] = "GFXPALM2.BMP",
         [1] = "GFXHAUS1.BMP",
         [2] = "GFXHAUS6.BMP",
+        [3] = "GRANIM2.BMP",
         [4] = "GFXHAUS5.BMP",
+        [5] = "AUTO.BMP",
         [7] = "GFXGROUN.BMP",
         [9] = "GFXHAUS9.BMP",
+        [11] = "GROUNDAN.BMP",
         [15] = "GFXFLUG.BMP",
     };
 

@@ -173,6 +173,15 @@ public sealed partial class GameUi
         }
     }
 
+    /// <summary>A spoken line (folder SPRADEU1 of the disc, such as the auctioneer's calls).</summary>
+    public void PlaySpeech(string name)
+    {
+        if (Settings.Speech)
+        {
+            SoundRequested?.Invoke($"SPRADEU1/{name}");
+        }
+    }
+
     public void ShowMessage(string text)
     {
         Message = text;
@@ -478,10 +487,10 @@ public sealed partial class GameUi
         _endMusic = string.Empty;
         End = null;
         State = state;
-        Renderer = new IsoMapRenderer(state.Session, tables, new AtlasLibrary(state.Session.Installation));
-        if (state.Date.Year < 1996)
+        Renderer = new IsoMapRenderer(state.Session, tables, new AtlasLibrary(state.Session.Installation)) { Figures = state.Figures };
+        if (!state.StartedFromFile && state.Date.Year < 1996)
         {
-            state.AdvanceDay(); // a new game opens on 1 January with the first settlement done
+            state.AdvanceDay(); // a new random island opens on 1 January with the first settlement done
         }
 
         Main = new MainWindow(this, state, Renderer);
@@ -937,6 +946,9 @@ public sealed partial class GameUi
 
     // ------------------------------------------------------------------ loop
 
+    private const double FigureInterval = 0.1;
+    private double _figureTimer;
+
     public void Update(double seconds)
     {
         // the tune of the end of the game lasts as long as its form and film are on screen
@@ -1007,6 +1019,22 @@ public sealed partial class GameUi
         if (Paused || _windows.Any(w => w.Modal))
         {
             return;
+        }
+
+        _figureTimer += Math.Min(seconds, 0.25);
+        while (_figureTimer >= FigureInterval)
+        {
+            _figureTimer -= FigureInterval;
+            if (Main is { } view)
+            {
+                State.FigureFocus = IsoMapRenderer.WorldToCell(view.CenterX, view.CenterY);
+            }
+
+            State.AnimateFigures();
+            if (State.Figures.Count > 0)
+            {
+                Invalidate();
+            }
         }
 
         _dayAccumulator += Math.Min(seconds, 0.25) * Settings.DaysPerSecond;

@@ -171,10 +171,15 @@ public sealed partial class GameState
                     if (days == length - 1)
                     {
                         Publish(4, EventKind.Sabotage, -1);
+                        AddShark(act.Row, act.Col);
                     }
                     else if (days == length - 2 || days == 0)
                     {
                         Location.Influence(act.Row, act.Col, Tuning.SabotageLocation, remove: days == 0, radius: Tuning.SharkRadius);
+                        if (days == 0)
+                        {
+                            RemoveSharks(act.Row, act.Col);
+                        }
                     }
 
                     break;

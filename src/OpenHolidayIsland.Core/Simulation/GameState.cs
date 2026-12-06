@@ -67,6 +67,7 @@ public sealed partial class GameState
     private const int LastCell = LegacyMapGrid.LastPlayableCoordinate;
     private const int SeaGround = 2;
     private const int SeaOnly = 3;
+    private const int LodgingSettlementDay = 7;
     private const int BuildingSettlementDay = 16;
 
     private readonly GameSession _session;
@@ -83,7 +84,8 @@ public sealed partial class GameState
         Goal = goal ?? ScenarioGoal.For(session.Installation, session.ScenarioPath);
         MapChanged += () => _islandCache = null;
         StartAccounts(difficulty);
-        Date = new DateOnly(1995, 12, 31);
+        Date = _session.Scenario.State?.StartDay is { } day ? new DateOnly(1995, 12, 31).AddDays(day) : new DateOnly(1995, 12, 31);
+        StartedFromFile = Date.Year == 1996;
         ScanBuildings();
         ApplyScenarioState();
         StartOpponents(opponents ?? Goal.Opponents, seed);
@@ -121,6 +123,9 @@ public sealed partial class GameState
     public int Guests { get; private set; }
 
     public DateOnly Date { get; private set; }
+
+    /// <summary>The scenario file carried its own day (the original shows that day at the start, not 1 January).</summary>
+    public bool StartedFromFile { get; }
 
     /// <summary>Advertising level 0 ("keine") .. 7 ("maximal").</summary>
     public int AdvertisingLevel { get; private set; }
@@ -615,6 +620,10 @@ public sealed partial class GameState
         if (Date.Day == 1)
         {
             SettleMonthStart();
+        }
+        else if (Date.Day == LodgingSettlementDay)
+        {
+            SettleLodging();
         }
         else if (Date.Day == BuildingSettlementDay)
         {

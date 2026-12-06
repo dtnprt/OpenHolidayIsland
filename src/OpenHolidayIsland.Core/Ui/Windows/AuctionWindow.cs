@@ -7,7 +7,7 @@ namespace OpenHolidayIsland.Core.Ui.Windows;
 /// the original's step; leaving hands the lot to the others.
 /// <para>The original look uses the original's pictures (AUKTLEIS, AUKTBILD, AUKTFENS) with the news picture on
 /// the auctioneer's screen. The auctioneer moves as in 1028:0221 (AUKTANIM). <b>Not original</b>: wording and place of the
-/// texts, the hand pictures of AUKTHAND (the bidders' paddles) are not used, and the modern look has no auctioneer.</para>
+/// texts, the hands of the bidders (AUKTHAND) take the row of the bidder's number, and the modern look has no auctioneer.</para>
 /// </summary>
 public sealed partial class AuctionWindow : UiWindow
 {
@@ -35,6 +35,15 @@ public sealed partial class AuctionWindow : UiWindow
     private int _mouth;
     private int _eyes;
     private int _brows;
+    private int _raiseStep = -1;
+    private int _raiseRow;
+    private double _raiseTime;
+
+    // The hand of the bidder (seg6:15ef): 22 steps of 25 ms from 0xEB to 0xA7 and back, a row of AUKTHAND per bidder.
+    private const int RaiseSteps = 22;
+    private const double RaiseStepSeconds = 0.025;
+    private const int HandWidth = 0x44;
+    private const int HandHeight = 0x18;
 
     public AuctionWindow(GameUi ui)
         : base(ui)
@@ -58,6 +67,7 @@ public sealed partial class AuctionWindow : UiWindow
         _talking = 0;
         _hammer = _hand = -1;
         _mouth = _eyes = _brows = 0;
+        _raiseStep = -1;
         Ui.Invalidate();
     }
 
@@ -72,7 +82,7 @@ public sealed partial class AuctionWindow : UiWindow
         {
             if (++_hammer == HammerKnock)
             {
-                Ui.PlaySound("HAMMER");
+                Ui.PlaySound("AUKHA8B");
             }
 
             if (_hammer == HammerFrames.Length)
@@ -105,6 +115,17 @@ public sealed partial class AuctionWindow : UiWindow
 
     public override void Update(double seconds)
     {
+        if (!Modern && _raiseStep >= 0)
+        {
+            _raiseTime += Math.Min(seconds, 0.5);
+            while (_raiseTime >= RaiseStepSeconds && _raiseStep >= 0)
+            {
+                _raiseTime -= RaiseStepSeconds;
+                _raiseStep = _raiseStep + 1 == RaiseSteps ? -1 : _raiseStep + 1;
+                Ui.Invalidate();
+            }
+        }
+
         if (!Modern)
         {
             _animTime += Math.Min(seconds, 0.5);
@@ -135,10 +156,14 @@ public sealed partial class AuctionWindow : UiWindow
                     {
                         Ui.PlaySound("CLICLA8B");
                     }
+
+                    // "zum ersten", "zum zweiten", "zum dritten" (seg6:19e0); the third is the sale
+                    Ui.PlaySpeech($"ZUM{(_auction.Closed ? 3 : _auction.Call)}");
                 }
                 else if (_auction.Price != price)
                 {
                     Speak(hammer: false);
+                    Raise(_auction.Leader);
                 }
 
                 Ui.Invalidate();
@@ -170,12 +195,25 @@ public sealed partial class AuctionWindow : UiWindow
         base.Close();
     }
 
+    private void Raise(int bidder)
+    {
+        _raiseRow = Math.Max(0, bidder - 1) % 3;
+        _raiseStep = 0;
+        _raiseTime = 0;
+    }
+
     private void Bid()
     {
         if (Ui.State is { } state && state.PendingAuction == _auction && _auction?.Leader != GameState.PlayerOwner)
         {
+            var before = _auction!.Price;
             Ui.ShowError(state.BidInAuction());
             Speak(hammer: false);
+            if (_auction.Price != before)
+            {
+                Raise(GameState.PlayerOwner);
+            }
+
             _time = 0;
         }
     }
@@ -222,6 +260,7 @@ public sealed partial class AuctionWindow : UiWindow
         }
 
         PaintAuctioneer(hall);
+        PaintHand(hall);
         Ui.Font.DrawCentered(hall, Status(), 8, 196, 194, FontColor.Yellow);
         if (!_auction.Closed)
         {
@@ -247,6 +286,17 @@ public sealed partial class AuctionWindow : UiWindow
             Choice(canvas, panel + 6, "Bieten", Bid);
             Choice(canvas, panel + 34, "Aussteigen", Close);
         }
+    }
+
+    private void PaintHand(UiCanvas hall)
+    {
+        if (_raiseStep < 0)
+        {
+            return;
+        }
+
+        var x = _raiseStep <= 11 ? 0xeb - (4 * _raiseStep) : 0xa7 + (4 * (_raiseStep - 11));
+        hall.DrawPart(Ui.Assets.Image("AUKTHAND"), 0, _raiseRow * HandHeight, HandWidth, HandHeight, x, (_raiseRow * 0x28) - 0x14);
     }
 
     private void PaintAuctioneer(UiCanvas hall)
