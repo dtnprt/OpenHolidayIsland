@@ -73,12 +73,22 @@ public sealed class LegacyDataReaderTests
     }
 
     [Fact]
-    public void Map_header_reader_rejects_truncated_or_unterminated_versions()
+    public void Map_header_reader_rejects_truncated_or_overlong_versions()
     {
         using var truncated = new MemoryStream([5, (byte)'1']);
-        using var unterminated = new MemoryStream([1, (byte)'1', 1]);
+        using var overlong = new MemoryStream([7, (byte)'1', (byte)'.', (byte)'1', (byte)'0', (byte)'0', (byte)'0', (byte)'0']);
 
         Assert.Throws<EndOfStreamException>(() => LegacyMapVersionPrefix.Read(truncated));
-        Assert.Throws<InvalidDataException>(() => LegacyMapVersionPrefix.Read(unterminated));
+        Assert.Throws<InvalidDataException>(() => LegacyMapVersionPrefix.Read(overlong));
+    }
+
+    [Fact]
+    public void Map_header_reader_ignores_the_unused_byte_of_the_version_field()
+    {
+        // a save of Hurry Up has 01 in the sixth byte of the string[6]
+        using var stream = new MemoryStream([5, (byte)'1', (byte)'.', (byte)'1', (byte)'0', (byte)'0', 1, 0x1b]);
+
+        Assert.Equal("1.100", LegacyMapVersionPrefix.Read(stream).Version);
+        Assert.Equal(0x1b, stream.ReadByte());
     }
 }
