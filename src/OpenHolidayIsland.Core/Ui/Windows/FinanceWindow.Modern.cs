@@ -178,11 +178,11 @@ public sealed partial class FinanceWindow
         }
 
         var date = history[shown].Date;
-        Type.Draw(canvas, $"{(hovered ? string.Empty : "Zuletzt: ")}{Ui.MonthName(date.Month)} {date.Year}", plot.X + 6, plot.Y - 22, Theme.Muted);
+        Type.Draw(canvas, $"{(hovered ? string.Empty : "Zuletzt: ")}{Ui.MonthName(date.Month)} {Ui.DisplayYear(date.Year)}", plot.X + 6, plot.Y - 22, Theme.Muted);
         Type.Draw(canvas, Format(values[shown]), plot.Right - 6, plot.Y - 22, Theme.Text, FontFace.Strong, TextAlign.Right);
         var first = history[0].Date.AddDays(1);
         var last = history[^1].Date;
-        Type.Draw(canvas, $"{Ui.MonthName(first.Month)} {first.Year}", plot.X, plot.Bottom + 8, Theme.Muted, FontFace.Small);
-        Type.Draw(canvas, $"{Ui.MonthName(last.Month)} {last.Year}", plot.Right, plot.Bottom + 8, Theme.Muted, FontFace.Small, TextAlign.Right);
+        Type.Draw(canvas, $"{Ui.MonthName(first.Month)} {Ui.DisplayYear(first.Year)}", plot.X, plot.Bottom + 8, Theme.Muted, FontFace.Small);
+        Type.Draw(canvas, $"{Ui.MonthName(last.Month)} {Ui.DisplayYear(last.Year)}", plot.Right, plot.Bottom + 8, Theme.Muted, FontFace.Small, TextAlign.Right);
     }
 }

@@ -156,7 +156,7 @@ public sealed partial class StartWindow
             var n => $"{n} Computergegner",
         };
         var hotels = definition.NoHotels ? "  ·  ohne Hotels" : string.Empty;
-        return string.Create(CultureInfo.InvariantCulture, $"{end} Januar {definition.EndYear}  ·  {opponents}{hotels}");
+        return string.Create(CultureInfo.InvariantCulture, $"{end} Januar {definition.EndYear + GameUi.ModernYearShift}  ·  {opponents}{hotels}");
     }
 
     private RgbaImage? Thumbnail(int index, double scale)

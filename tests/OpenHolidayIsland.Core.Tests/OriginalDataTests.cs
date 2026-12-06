@@ -354,6 +354,22 @@ public sealed class OriginalDataTests
     }
 
     [Fact]
+    public void The_modern_interface_shows_the_years_thirty_years_later()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var ui = new GameUi(root, Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
+        var date = new DateOnly(1996, 1, 16);
+        ui.Settings.Modern = true;
+        Assert.EndsWith("2026", ui.FormatDate(date), StringComparison.Ordinal);
+        ui.Settings.Modern = false;
+        Assert.EndsWith("1996", ui.FormatDate(date), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_compass_window_chooses_the_view_and_the_corner_switches_it()
     {
         if (Install() is not { } root)

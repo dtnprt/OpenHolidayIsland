@@ -1249,7 +1249,13 @@ public sealed partial class GameUi
     public string MonthName(int month) =>
         Assets.Text("MONATE.TXT", month - 1, CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(month));
 
-    public string FormatDate(DateOnly date) => $"{date.Day}. {MonthName(date.Month)} {date.Year}";
+    public string FormatDate(DateOnly date) => $"{date.Day}. {MonthName(date.Month)} {DisplayYear(date.Year)}";
+
+    /// <summary>The modern interface plays thirty years later: 1996 is shown as 2026 (the simulation keeps 1996).</summary>
+    public const int ModernYearShift = 30;
+
+    /// <summary>A year of the game as the current interface shows it.</summary>
+    public int DisplayYear(int year) => Settings.Modern ? year + ModernYearShift : year;
 
     public static UiColor PlayerRgb(int index) => (index & 7) switch
     {
