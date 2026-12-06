@@ -556,6 +556,10 @@ public sealed partial class MainWindow
                 {
                     lines.Add((Ui.ErrorText(target.Result, IsWater(row, col)), Theme.Bad));
                 }
+                else
+                {
+                    AddPreviewLines(lines, info, target.Row, target.Col);
+                }
 
                 break;
             case ToolKind.Road:
@@ -578,6 +582,16 @@ public sealed partial class MainWindow
         }
 
         return lines;
+    }
+
+    // What the building would get here: the figures the settlement rates it by.
+    private void AddPreviewLines(List<(string, UiColor)> lines, BuildingInfo info, int row, int col)
+    {
+        var preview = _state.Preview(info, row, col);
+        var share = preview.BaseStars <= 0 ? 100 : preview.Stars * 100 / preview.BaseStars;
+        lines.Add(($"Qualität {preview.Stars} (Grundwert {preview.BaseStars})", Theme.Level(share)));
+        lines.Add((preview.Connection == 0 ? "Keine Straße in der Nähe" : $"Anschluss {preview.Connection} %", Theme.Level(preview.Connection)));
+        lines.Add(($"Lage {preview.Location}", Theme.Level(preview.Location * 100 / 255)));
     }
 
     private bool IsWater(int row, int col) => _state.Session.RuntimeGrids[1].GetValue(row, col) == 2;

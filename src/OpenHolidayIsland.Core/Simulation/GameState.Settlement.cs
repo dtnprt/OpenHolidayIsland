@@ -77,16 +77,22 @@ public sealed partial class GameState
     public int Connection(PlacedBuilding building)
     {
         ArgumentNullException.ThrowIfNull(building);
-        var info = building.Info;
-        var island = Islands.At(building.Row, building.Col);
-        int bottom = building.Row + info.Rows - 1, right = building.Col + info.Cols - 1;
+        return Connection(building.Info, building.Row, building.Col);
+    }
+
+    /// <inheritdoc cref="Connection(PlacedBuilding)"/>
+    public int Connection(BuildingInfo info, int row, int col)
+    {
+        ArgumentNullException.ThrowIfNull(info);
+        var island = Islands.At(row, col);
+        int bottom = row + info.Rows - 1, right = col + info.Cols - 1;
         for (var distance = 1; distance < ConnectionByDistance.Length - 1; distance++)
         {
-            for (var r = building.Row - distance; r <= bottom + distance; r++)
+            for (var r = row - distance; r <= bottom + distance; r++)
             {
-                var edge = r == building.Row - distance || r == bottom + distance;
-                var step = edge ? 1 : right - building.Col + (2 * distance);
-                for (var c = building.Col - distance; c <= right + distance; c += step)
+                var edge = r == row - distance || r == bottom + distance;
+                var step = edge ? 1 : right - col + (2 * distance);
+                for (var c = col - distance; c <= right + distance; c += step)
                 {
                     if (Connects(r, c, island))
                     {
@@ -120,11 +126,28 @@ public sealed partial class GameState
     public int Stars(PlacedBuilding building)
     {
         ArgumentNullException.ThrowIfNull(building);
-        var info = building.Info;
+        return Stars(building.Info, building.Wear, Connection(building), Location.At(building.Row, building.Col));
+    }
+
+    private int Stars(BuildingInfo info, int wear, int connection, int location)
+    {
         var first = info.IsLodging ? WeightIndex.HouseDecay : WeightIndex.OtherDecay;
-        var stars = Weights.Scale(first, info.Stars, Weights.Normalise(first, building.Wear));
-        stars = Weights.Scale(first + 1, stars, Weights.Normalise(first + 1, Connection(building)));
-        return Weights.Scale(first + 2, stars, Weights.Normalise(first + 2, Location.At(building.Row, building.Col)));
+        var stars = Weights.Scale(first, info.Stars, Weights.Normalise(first, wear));
+        stars = Weights.Scale(first + 1, stars, Weights.Normalise(first + 1, connection));
+        return Weights.Scale(first + 2, stars, Weights.Normalise(first + 2, location));
+    }
+
+    /// <summary>
+    /// What a new building would get on a site (modern build preview): road connection, location value, and its
+    /// quality ("Sterne") as the settlement would rate it there, beside the value of its type (which a good
+    /// location and road can raise and a bad one lower).
+    /// </summary>
+    public BuildPreview Preview(BuildingInfo info, int row, int col)
+    {
+        ArgumentNullException.ThrowIfNull(info);
+        var connection = Connection(info, row, col);
+        var location = Location.At(row, col);
+        return new BuildPreview(connection, location, Stars(info, PlacedBuilding.MaxWear, connection, location), info.Stars);
     }
 
     /// <summary>Stars, price class and satisfaction with the rent or price (phases 0x0C/0x0E and 0x36/0x38).</summary>
@@ -720,3 +743,6 @@ public sealed partial class GameState
         };
     }
 }
+
+/// <summary>Road connection (0..100), location value (0..255, neutral 127) and quality of a building on a site.</summary>
+public readonly record struct BuildPreview(int Connection, int Location, int Stars, int BaseStars);

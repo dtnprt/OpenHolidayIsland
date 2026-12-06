@@ -492,6 +492,22 @@ public sealed class GameStateTests : IDisposable
     }
 
     [Fact]
+    public void The_build_preview_rates_a_site_as_the_settlement_rates_the_finished_building()
+    {
+        var info = _state.Rules.Get(52)!;
+        Assert.Equal(BuildResult.Ok, _state.BuildRoad(50, 50 + info.Cols));
+        var preview = _state.Preview(info, 50, 50);
+        Assert.Equal(100, preview.Connection);
+        Assert.Equal(info.Stars, preview.BaseStars);
+
+        Assert.Equal(BuildResult.Ok, _state.Build(52, 50, 50));
+        var house = _state.BuildingAt(50, 50)!;
+        Assert.Equal(_state.Stars(house), preview.Stars);
+        Assert.Equal(_state.Location.At(50, 50), preview.Location);
+        Assert.True(_state.Preview(info, 80, 80).Stars < preview.Stars); // no road there
+    }
+
+    [Fact]
     public void Buildings_that_allow_it_stand_on_a_slope_and_pay_for_the_foundation()
     {
         Assert.Equal(BuildResult.Ok, _state.ChangeHeight(30, 30, 1)); // cell (31, 31) slopes down from its north corner
