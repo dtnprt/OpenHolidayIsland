@@ -47,6 +47,7 @@ public sealed class GameStateTests : IDisposable
                 51 => "    0     0     1   150    50     2     0     2     0   100 Kiosk\r\n",
                 52 => "    0     0     1    20    50     0     0     2     0   100 Haus\r\n",
                 12 => "    0     0     1     0     0    -1     0     2     0   106 Palme\r\n",
+                53 => "    0     0     1    10     1     0     0     2     1   100 Hangbau\r\n",
                 31 => "    1     1     0     0     0    -1     0     2     0    90 Baustelle\r\n",
                 _ => "    0     0     1    10     1     0     0     2     0   100 Zelt\r\n",
             });
@@ -431,6 +432,26 @@ public sealed class GameStateTests : IDisposable
         Assert.Equal(BuildResult.Ok, _state.BuildRoad(50, 50 + width - 1 + distance));
 
         Assert.Equal(expected, _state.Connection(house));
+    }
+
+    [Fact]
+    public void Buildings_that_allow_it_stand_on_a_slope_and_pay_for_the_foundation()
+    {
+        Assert.Equal(BuildResult.Ok, _state.ChangeHeight(30, 30, 1)); // cell (31, 31) slopes down from its north corner
+        Assert.Equal(BuildResult.NotFlat, _state.CanBuild(52, 31, 31)); // HAUSDATA field 8 = 0: only flat ground
+        Assert.Equal(BuildResult.NotFlat, _state.CanBuild(1, 30, 30)); // the 2x2 hotel wants flat ground
+        var money = _state.Money;
+        var booked = _state.CurrentYear[LedgerItem.NewBuildings];
+        Assert.Equal(BuildResult.Ok, _state.Build(53, 31, 31));
+        Assert.Equal(_state.Rules.Get(53)!.Price + _state.Economy.FoundationCost, money - _state.Money);
+        Assert.Equal(-_state.Rules.Get(53)!.Price, _state.CurrentYear[LedgerItem.NewBuildings] - booked); // only the price is booked
+    }
+
+    [Fact]
+    public void Computer_players_take_the_steps_of_the_month_the_accounts_leave_free()
+    {
+        Assert.Equal(102, Enumerable.Range(1, 30).Sum(GameState.OpponentStepsOn)); // 150 counter values, 48 accounts
+        Assert.Equal(5, GameState.OpponentStepsOn(31));
     }
 
     [Fact]

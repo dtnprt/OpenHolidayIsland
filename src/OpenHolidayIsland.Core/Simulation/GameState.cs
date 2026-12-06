@@ -222,6 +222,7 @@ public sealed partial class GameState
             return CanBuildHarbor(info, row, col, owner);
         }
 
+        // In the order of the original: road, occupied, the highest corner the same for all cells, ground, slope.
         var grids = _session.RuntimeGrids;
         int? height = null;
         for (var dr = 0; dr < info.Rows; dr++)
@@ -240,34 +241,80 @@ public sealed partial class GameState
                     return BuildResult.RoadInTheWay;
                 }
 
+                if (!IsFree(r, c, type != GameRules.PalmType, owner))
+                {
+                    return BuildResult.Occupied;
+                }
+
+                if (type != GameRules.PalmType)
+                {
+                    var (_, top) = CornerRange(r, c);
+                    if ((height ??= top) != top)
+                    {
+                        return BuildResult.NotFlat;
+                    }
+                }
+
                 if (!SuitsGround(info, ground))
                 {
                     return BuildResult.BadGround;
                 }
 
-                if (type != GameRules.PalmType)
+                if (type != GameRules.PalmType && !SuitsSlope(info, grids[ShapeLayer].GetValue(r, c)))
                 {
-                    if (grids[ShapeLayer].GetValue(r, c) != FlatShape)
-                    {
-                        return BuildResult.NotFlat;
-                    }
-
-                    int h = grids[HeightLayer].GetValue(r, c);
-                    height ??= h;
-                    if (h != height)
-                    {
-                        return BuildResult.NotFlat;
-                    }
+                    return BuildResult.NotFlat;
                 }
 
-                if (!IsFree(r, c, type != GameRules.PalmType, owner))
+                if (info.Slope == 8 && grids[BuildingLayer].GetValue(r, c) == GameRules.PalmType)
                 {
                     return BuildResult.Occupied;
                 }
             }
         }
 
-        return owner == PlayerOwner && Money < info.Price ? BuildResult.NotEnoughMoney : BuildResult.Ok;
+        return owner == PlayerOwner && Money < BuildCost(info, row, col) ? BuildResult.NotEnoughMoney : BuildResult.Ok;
+    }
+
+    private static bool SuitsSlope(BuildingInfo info, int shape) => info.Slope switch
+    {
+        1 => shape is < 8 or > 11,
+        2 => shape <= 3,
+        _ => shape == FlatShape,
+    };
+
+    private (int Low, int High) CornerRange(int row, int col)
+    {
+        var heights = _session.RuntimeGrids[HeightLayer];
+        int At(int r, int c) => r >= FirstCell && c >= FirstCell ? heights.GetValue(r, c) : 0; // the edge is sea
+        int a = At(row - 1, col - 1), b = At(row - 1, col), c = At(row, col - 1), d = At(row, col);
+        return (Math.Min(Math.Min(a, b), Math.Min(c, d)), Math.Max(Math.Max(a, b), Math.Max(c, d)));
+    }
+
+    /// <summary>
+    /// The price plus the foundation for every sloping cell, if the building may stand on any ground
+    /// ("Fundamentbaukosten", 1030:04E3).
+    /// </summary>
+    public long BuildCost(BuildingInfo info, int row, int col)
+    {
+        ArgumentNullException.ThrowIfNull(info);
+        if (info.Ground != 2 || info.Type == GameRules.PalmType || info.HarborDirection >= 0)
+        {
+            return info.Price;
+        }
+
+        var slopes = 0;
+        for (var r = row; r < row + info.Rows; r++)
+        {
+            for (var c = col; c < col + info.Cols; c++)
+            {
+                if (Inside(r, c) && CornerRange(r, c) is var (low, high) && high > low)
+                {
+                    slopes++;
+                }
+            }
+        }
+
+        return info.Price + (slopes * Economy.FoundationCost);
     }
 
     /// <summary>
@@ -395,10 +442,12 @@ public sealed partial class GameState
         }
 
         var info = Rules.Get(type)!;
+        var cost = BuildCost(info, row, col);
         Book(LedgerItem.NewBuildings, -info.Price);
+        Money -= cost - info.Price; // the original books the foundation nowhere (1078:1D90)
         UseUp(info);
         Erect(info, row, col, PlayerOwner);
-        Spent?.Invoke(row, col, info.Price);
+        Spent?.Invoke(row, col, cost);
         MapChanged?.Invoke();
         return BuildResult.Ok;
     }

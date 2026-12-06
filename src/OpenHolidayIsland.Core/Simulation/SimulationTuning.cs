@@ -7,10 +7,10 @@ namespace OpenHolidayIsland.Core.Simulation;
 public sealed class SimulationTuning
 {
     /// <summary>
-    /// Steps shared by all computer players per day. The original takes one on every tick of the day that is not
-    /// used otherwise, so it depends on the game speed; six give the 87 new buildings of KOENIG in 869 days.
+    /// Steps shared by all computer players per day; 0 keeps the rhythm of the original (about 3.4 a day, see
+    /// <c>GameState.OpponentStepsOn</c>).
     /// </summary>
-    public int OpponentStepsPerDay { get; set; } = 6;
+    public int OpponentStepsPerDay { get; set; }
 
     public int OpponentIslandArea { get; set; } = 200;
 

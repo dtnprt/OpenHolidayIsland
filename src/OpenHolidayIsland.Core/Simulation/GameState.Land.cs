@@ -435,7 +435,9 @@ public sealed partial class GameState
             }
         }
 
-        long cost = 0;
+        // Palms on the touched cells go and are paid for (1118:0291, 1118:12C7).
+        var palms = cells.Where(p => grids[BuildingLayer].GetValue(p.Row, p.Col) == GameRules.PalmType).ToList();
+        long cost = palms.Count * Economy.PalmDemolishCost;
         foreach (var ((r, c), h) in plan)
         {
             int old = heights.GetValue(r, c);
@@ -457,6 +459,11 @@ public sealed partial class GameState
         foreach (var ((r, c), h) in plan)
         {
             heights.SetValue(r, c, (byte)h);
+        }
+
+        foreach (var (r, c) in palms)
+        {
+            SetCell(r, c, NoBuilding, grids[VariantLayer].GetValue(r, c) / PalmStages);
         }
 
         foreach (var (r, c) in cells)
@@ -493,25 +500,28 @@ public sealed partial class GameState
         grids[ShapeLayer].SetValue(row, col, (byte)shape);
         var min = Math.Min(Math.Min(a, b), Math.Min(c, d));
         var max = Math.Max(Math.Max(a, b), Math.Max(c, d));
-        var old = grids[GroundLayer].GetValue(row, col);
-        int ground;
-        if (min == 0)
-        {
-            ground = SeaGround;
-        }
-        else if (old is GrassGround or TransitionGround or SandGround)
-        {
-            ground = old;
-        }
-        else
-        {
-            ground = max <= 2 ? SandGround : min <= 2 ? TransitionGround : GrassGround;
-        }
-
-        grids[GroundLayer].SetValue(row, col, (byte)ground);
         if (min == 0 && grids[BuildingLayer].GetValue(row, col) == GameRules.PalmType)
         {
             SetCell(row, col, NoBuilding, 0);
+        }
+
+        // An empty cell takes the ground of its height, as in the original: sea at 0, sand up to 2, grass from 3, between
+        // them the border, whose variant says which side is low.
+        if (grids[GroundLayer].GetValue(row, col) >= FirstRoadValue || grids[BuildingLayer].GetValue(row, col) != NoBuilding)
+        {
+            return;
+        }
+
+        var ground = min switch
+        {
+            0 => SeaGround,
+            1 or 2 => max < 3 ? SandGround : TransitionGround,
+            _ => GrassGround,
+        };
+        grids[GroundLayer].SetValue(row, col, (byte)ground);
+        if (ground == TransitionGround)
+        {
+            grids[VariantLayer].SetValue(row, col, (byte)(min == 1 ? 1 : 0));
         }
     }
 }

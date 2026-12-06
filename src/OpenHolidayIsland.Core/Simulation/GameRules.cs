@@ -44,6 +44,12 @@ public sealed record BuildingInfo(
     /// <summary>HAUSDATA field 7: ground the original builds this on, 0 sand, 1 grass, 2 either.</summary>
     public int Ground { get; init; } = 2;
 
+    /// <summary>
+    /// HAUSDATA field 8: the slopes it may stand on, 0 only flat, 1 any but the steep shapes 8..11, 2 only the simple
+    /// slopes 0..3, 4..7 harbours, 8 flat ground without palms (1030:04E3).
+    /// </summary>
+    public int Slope { get; init; }
+
     public BuildingCategory Category => Enum.IsDefined((BuildingCategory)Kind) ? (BuildingCategory)Kind : BuildingCategory.Scenery;
 
     public int Cells => Rows * Cols;
@@ -168,6 +174,7 @@ public sealed class GameRules
                 LocationEffect = (int)data.Values[9],
                 Availability = (int)data.Values[6],
                 Ground = (int)data.Values[7],
+                Slope = (int)data.Values[8],
             });
         }
 

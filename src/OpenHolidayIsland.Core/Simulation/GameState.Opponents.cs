@@ -106,7 +106,8 @@ public sealed partial class GameState
         }
 
         _opponentSurvey = null;
-        for (var i = 0; i < Tuning.OpponentStepsPerDay; i++)
+        var steps = Tuning.OpponentStepsPerDay > 0 ? Tuning.OpponentStepsPerDay : OpponentStepsOn(Date.Day);
+        for (var i = 0; i < steps; i++)
         {
             var opponent = _opponents[(int)(_opponentTurn++ % _opponents.Count)];
             if (!opponent.Bankrupt)
@@ -121,6 +122,21 @@ public sealed partial class GameState
             MapChanged?.Invoke();
         }
     }
+
+    // Counter values of the month that do the accounts (1008:4F54); every other one is a computer player's step.
+    private static readonly HashSet<int> AccountingSteps =
+    [
+        0x02, 0x04, 0x06, 0x08, 0x0A, 0x0C, 0x0E, 0x10, 0x12, 0x14, 0x16, 0x18, 0x1A, 0x1C, 0x1D, 0x1E, 0x20, 0x22, 0x24, 0x26, 0x28, 0x32, 0x34, 0x36, 0x38, 0x39, 0x3A, 0x3C, 0x3E, 0x40, 0x42, 0x44, 0x46, 0x47, 0x48, 0x4A, 0x4C, 0x4E, 0x50, 0x52, 0x58, 0x5A, 0x5C, 0x64, 0x78, 0x82, 0x84, 0x8B,
+    ];
+
+    /// <summary>
+    /// The original runs its month routine six times a day whatever the speed: the first call counts down the building
+    /// sites, the other five advance a counter that starts at 0 on the 1st (DS:4A84); a counter value without
+    /// accounting gives the next computer player a step (10A8:302E). That makes about 3.4 steps a day; the counter in
+    /// saved games (DS:70C2) agrees: 2998 steps after 891 days of KOENIG.
+    /// </summary>
+    public static int OpponentStepsOn(int day) =>
+        Enumerable.Range((day - 1) * 5, 5).Count(n => !AccountingSteps.Contains(n));
 
     private void Act(Opponent o)
     {
@@ -253,7 +269,8 @@ public sealed partial class GameState
 
                 break;
             case OpponentStep.FindRoad:
-                if (++o.RoadTries > 20)
+                // After four tries per cell of the building, at most 32, a road is built instead (10A8:2463).
+                if (++o.RoadTries > Math.Min(8, Rules.Get(o.Type)?.Cells ?? 8) * 4)
                 {
                     o.PlanTries = 0;
                     o.Step = OpponentStep.PlanRoad;
@@ -480,7 +497,7 @@ public sealed partial class GameState
     private bool SuitsOpponent(Opponent o, BuildingInfo info, int row, int col)
     {
         // A slope does not put a computer player off: it levels the site first (10A8:0F67 only wants it free).
-        if (CanBuild(info.Type, row, col, o.Owner) is not (BuildResult.Ok or BuildResult.NotFlat))
+        if (CanBuild(info.Type, row, col, o.Owner) is var result && result != BuildResult.Ok && !Levelable(info, result))
         {
             return false;
         }
@@ -535,13 +552,14 @@ public sealed partial class GameState
         if (result != BuildResult.Ok)
         {
             o.LevelHeight = null;
-            o.Step = ++o.BuildTries <= 1 && result == BuildResult.NotFlat ? OpponentStep.Level : OpponentStep.FindRoad;
+            o.Step = ++o.BuildTries <= 1 && Levelable(Rules.Get(o.Type), result) ? OpponentStep.Level : OpponentStep.FindRoad;
             return;
         }
 
         var info = Rules.Get(o.Type)!;
+        var cost = BuildCost(info, row, col);
 
-        Charge(o, -info.Price);
+        Charge(o, -cost);
         Erect(info, row, col, o.Owner);
         _opponentSurvey = null;
         _opponentsChangedMap = true;
@@ -562,6 +580,13 @@ public sealed partial class GameState
             o.Step = OpponentStep.ChooseNeed;
         }
     }
+
+    /// <summary>
+    /// A site is levelled when its corners are uneven or its slope does not suit the building (errors 0x0C and 0x14
+    /// of 1030:04E3); levelling also gives the cells the ground of their new height.
+    /// </summary>
+    private static bool Levelable(BuildingInfo? info, BuildResult result) =>
+        info is { HarborDirection: < 0 } && result == BuildResult.NotFlat;
 
     /// <summary>
     /// One step of levelling the site (10A8:173B): first the height halfway between the lowest and the highest corner,

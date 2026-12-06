@@ -473,7 +473,7 @@ public sealed class IsoMapRenderer
         }
 
         // Sprites that bring their own ground (DrawsGround == 0) cover the terrain on flat cells. On slopes the terrain
-        // shows below the flat sprite; the original filled that gap with a foundation block, we draw the terrain.
+        // shows below the flat sprite, and a foundation block follows.
         if (piece is null || piece.DrawsGround == 1 || shape != GraphicsTables.FlatShape)
         {
             var groundVariant = piece is null ? variant : variant / Math.Max(1, _tables.BuildingTypes[building].VariantCount);
@@ -491,6 +491,17 @@ public sealed class IsoMapRenderer
                     yield return (border, true);
                 }
             }
+        }
+
+        // On a slope a foundation block from GFXHAUS1 fills the gap below the building (seg11:16CF): 25 lines high, 16 if
+        // the front corner of the view is already the highest.
+        if (piece is { Foundation: 1 } && shape != GraphicsTables.FlatShape)
+        {
+            var top = BaseLevel(row, col);
+            yield return (new DrawItem(
+                _atlases.GetSprite(FoundationAtlas, 186, 70, 62, elevation == top ? 16 : 25, 124, 70),
+                wx,
+                wy - (top * HeightStep) + 16), true);
         }
 
         if (piece is not null && type is not null)
@@ -580,6 +591,8 @@ public sealed class IsoMapRenderer
     }
 
     /// <summary>Highest of the four corner heights of a cell (original FUN_1030_1fdb).</summary>
+    private const int FoundationAtlas = 1; // GFXHAUS1
+
     private int BaseLevel(int row, int col)
     {
         var g = _session.RuntimeGrids[HeightGrid];
