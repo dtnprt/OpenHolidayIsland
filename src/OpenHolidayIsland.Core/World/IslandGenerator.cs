@@ -8,7 +8,7 @@ public enum IslandShape
 }
 
 /// <summary>Options of the start dialog: shape, relief and land amount (0 low .. 2 high).</summary>
-public sealed record IslandOptions(IslandShape Shape = IslandShape.Archipelago, int Relief = 1, int Land = 1, int Seed = 1996, int Rivers = 2);
+public sealed record IslandOptions(IslandShape Shape = IslandShape.Archipelago, int Relief = 1, int Land = 1, int Seed = 1996, int Rivers = 2, IslandHeightTables? Tables = null);
 
 /// <summary>
 /// Creates a new island map for a standard game. This is <b>not the original generator</b> (not reverse
@@ -94,6 +94,11 @@ public static class IslandGenerator
 
     private static int[,] Heights(IslandOptions options, Random random)
     {
+        if (options.Tables is { } tables)
+        {
+            return OriginalHeights.Generate(options.Shape, options.Relief, options.Land, tables, random);
+        }
+
         var broad = new Noise(random, 40);
         var detail = new Noise(random, 12);
         var hills = new Noise(random, 28);

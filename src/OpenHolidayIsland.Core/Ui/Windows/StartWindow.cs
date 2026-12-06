@@ -276,7 +276,19 @@ public sealed partial class StartWindow : UiWindow
         Button(canvas, rect, click, "STKNPR", label: label);
     }
 
-    private IslandOptions Island(int seed) => new((IslandShape)_shape, _sliders[1], _sliders[2], seed);
+    private IslandHeightTables? _heightTables;
+    private bool _heightTablesLoaded;
+
+    private IslandOptions Island(int seed)
+    {
+        if (!_heightTablesLoaded)
+        {
+            _heightTablesLoaded = true;
+            _heightTables = IslandHeightTables.Load(Ui.Installation);
+        }
+
+        return new((IslandShape)_shape, _sliders[1], _sliders[2], seed, Tables: _heightTables);
+    }
 
     private void Continue()
     {
