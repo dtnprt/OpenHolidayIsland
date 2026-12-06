@@ -104,7 +104,7 @@ public sealed class OpponentTests
         var (session, rules) = Load(root, "GELD");
         var state = new GameState(session, rules);
         var info = Enumerable.Range(0, 108).Select(rules.Get)
-            .First(i => i is { Rows: 1, Cols: 1, Ground: 2, IsScenery: false, HarborDirection: < 0, Price: > 0 })!;
+            .First(i => i is { Rows: 1, Cols: 1, Ground: 2, IsScenery: false, HarborDirection: < 0, Price: > 0, Slope: not (1 or 2) })!;
         var grids = session.RuntimeGrids;
         bool Clear(int row, int col)
         {
@@ -146,5 +146,73 @@ public sealed class OpponentTests
 
         Assert.Equal(opponent.Owner, again.RuntimeGrids[5].GetValue(site.Row, site.Col));
         Assert.Equal(Terrain.FlatShape, again.RuntimeGrids[3].GetValue(site.Row, site.Col));
+    }
+    [Fact]
+    public void A_computer_player_takes_a_free_site_on_any_ground_and_loses_the_turn_when_the_building_fails()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        // 10A8:0F67 only wants the cells free; the ground rule of the building then fails (error 0x11) and the
+        // player looks for a road again. Most attempts of the original end like that.
+        var (session, rules) = Load(root, "GELD");
+        var probe = new GameState(session, rules);
+        var info = Enumerable.Range(0, 108).Select(rules.Get)
+            .First(i => i is { Rows: 1, Cols: 1, Ground: 0, IsScenery: false, HarborDirection: < 0, Price: > 0 })!;
+        var grids = session.RuntimeGrids;
+        bool Grass(int row, int col)
+        {
+            for (var r = row - 9; r <= row + 9; r++)
+            {
+                for (var c = col - 9; c <= col + 9; c++)
+                {
+                    if (grids[1].GetValue(r, c) != 1 || grids[2].GetValue(r, c) is not (0xff or GameRules.PalmType))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        var anchor = Enumerable.Range(20, 210).SelectMany(r => Enumerable.Range(20, 210).Select(c => new MapPoint(r, c)))
+            .First(p => Grass(p.Row, p.Col));
+
+        using var saved = new MemoryStream();
+        probe.Save(saved);
+        saved.Position = 0;
+        var data = SaveData.Read(saved);
+        var opponent = data.Opponents![0];
+        opponent.Strategy = OpponentStrategy.Build;
+        opponent.Step = OpponentStep.FindSite;
+        opponent.Type = info.Type;
+        opponent.Anchor = anchor;
+        opponent.NewSettlement = true;
+        var (again, _) = Load(root, "GELD");
+        var loaded = GameState.Load(again, rules, data);
+        loaded.Tuning.OpponentStepsPerDay = 1;
+        var buildings = loaded.EnumerateBuildings().Count(b => b.Owner == opponent.Owner);
+
+        Opponent Now()
+        {
+            using var stream = new MemoryStream();
+            loaded.Save(stream);
+            stream.Position = 0;
+            return SaveData.Read(stream).Opponents![0];
+        }
+
+        loaded.AdvanceDay();
+        var chosen = Now();
+        Assert.Equal(OpponentStep.Build, chosen.Step);
+        Assert.Equal(1, again.RuntimeGrids[1].GetValue(chosen.Position.Row, chosen.Position.Col));
+
+        var money = loaded.Opponents[0].Money;
+        loaded.AdvanceDay();
+        Assert.Equal(OpponentStep.FindRoad, Now().Step);
+        Assert.Equal(buildings, loaded.EnumerateBuildings().Count(b => b.Owner == opponent.Owner));
+        Assert.Equal(money, loaded.Opponents[0].Money);
     }
 }

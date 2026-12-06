@@ -494,15 +494,25 @@ public sealed partial class GameState
         return false;
     }
 
+    /// <summary>
+    /// Whether a computer player takes a spot (10A8:1269). It only wants the cells free (<see cref="SiteFree"/>); in an
+    /// established settlement also an own road alongside, a good location for lodging and no own lodging next to an
+    /// airport or supply. Ground and slope are left to the building itself, which then fails and costs a turn
+    /// (most attempts of the original fail like that).
+    /// </summary>
     private bool SuitsOpponent(Opponent o, BuildingInfo info, int row, int col)
     {
-        // A slope does not put a computer player off: it levels the site first (10A8:0F67 only wants it free).
-        if (CanBuild(info.Type, row, col, o.Owner) is var result && result != BuildResult.Ok && !Levelable(info, result))
+        if (!SiteFree(info, row, col))
         {
             return false;
         }
 
-        if (!o.NewSettlement && !RoadAlongside(o.Owner, info, row, col))
+        if (o.NewSettlement)
+        {
+            return true;
+        }
+
+        if (!RoadAlongside(o.Owner, info, row, col))
         {
             return false;
         }
@@ -514,6 +524,42 @@ public sealed partial class GameState
 
         // Airports and supply stay away from the player's own houses.
         return info.Category is not (BuildingCategory.Airport or BuildingCategory.Utility) || !OwnLodgingNear(o.Owner, info, row, col);
+    }
+
+    // Objects a computer player counts as free: none, a palm and 0x24 (DS:1358).
+    private const int OpponentFreeObject = 0x24;
+
+    // Harbour types the computer players put only where the highest corner is at height 1 (10A8:0F67).
+    private const int FirstShoreType = 0x58;
+    private const int LastShoreType = 0x6B;
+
+    /// <summary>
+    /// The footprint lies on the map, holds no building but palms and no road, river or bridge (10A8:0F67). The sea
+    /// passes: a building on the wrong ground fails when it is built.
+    /// </summary>
+    private bool SiteFree(BuildingInfo info, int row, int col)
+    {
+        var grids = _session.RuntimeGrids;
+        for (var r = row; r < row + info.Rows; r++)
+        {
+            for (var c = col; c < col + info.Cols; c++)
+            {
+                if (!Inside(r, c))
+                {
+                    return false;
+                }
+
+                var existing = grids[BuildingLayer].GetValue(r, c);
+                if ((existing != NoBuilding && existing != GameRules.PalmType && existing != OpponentFreeObject)
+                    || grids[GroundLayer].GetValue(r, c) >= FirstRoadValue
+                    || (info.Type is >= FirstShoreType and <= LastShoreType && CornerRange(r, c).High != 1))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     private bool OwnRoad(int owner, int row, int col) =>
@@ -552,7 +598,7 @@ public sealed partial class GameState
         if (result != BuildResult.Ok)
         {
             o.LevelHeight = null;
-            o.Step = ++o.BuildTries <= 1 && Levelable(Rules.Get(o.Type), result) ? OpponentStep.Level : OpponentStep.FindRoad;
+            o.Step = ++o.BuildTries <= 1 && Levelable(Rules.Get(o.Type), result, row, col) ? OpponentStep.Level : OpponentStep.FindRoad;
             return;
         }
 
@@ -585,8 +631,25 @@ public sealed partial class GameState
     /// A site is levelled when its corners are uneven or its slope does not suit the building (errors 0x0C and 0x14
     /// of 1030:04E3); levelling also gives the cells the ground of their new height.
     /// </summary>
-    private static bool Levelable(BuildingInfo? info, BuildResult result) =>
-        info is { HarborDirection: < 0 } && result == BuildResult.NotFlat;
+    private bool Levelable(BuildingInfo? info, BuildResult result, int row, int col) =>
+        info is { HarborDirection: < 0 } && result == BuildResult.NotFlat && (info.Slope is not (1 or 2) || Uneven(info, row, col));
+
+    private bool Uneven(BuildingInfo info, int row, int col)
+    {
+        var top = CornerRange(row, col).High;
+        for (var r = row; r < row + info.Rows; r++)
+        {
+            for (var c = col; c < col + info.Cols; c++)
+            {
+                if (Inside(r, c) && CornerRange(r, c).High != top)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// One step of levelling the site (10A8:173B): first the height halfway between the lowest and the highest corner,
