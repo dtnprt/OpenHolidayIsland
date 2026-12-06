@@ -19,22 +19,12 @@ public sealed partial class GameState
 
     private static readonly string[] BuilderSounds = ["HAMMER", "KREISSE", "PRESSL", "SAEGE", "KRANKU"];
 
-    // DS:31E0 (view 0) for the big harbours 0x68..0x6B and DS:3A58 for the show 0x7B/0x7C: cell of the scene from the origin
-    private static readonly (int Row, int Col)[] CraneCells = [(0, 2), (2, 1), (1, 2), (2, 0)];
-    private static readonly (int Row, int Col)[] ShowCells = [(0, 1), (1, 0)];
-
     // seg18:0286 for 0x4D..0x50: offset and first picture of the four tennis scenes
     private static readonly (int X, int Y, int Frame)[] TennisScenes = [(0, -55, 0x297), (0x40, -23, 0x2a1), (0, 9, 0x297), (0, -23, 0x297)];
 
     // seg18:0286 for the runway lights 0x35..0x3A: steps per cell, offset; DS:3356 (view 0): first picture
     private static readonly (int Steps, int X, int Y, int Frame)[] RunwayLights =
         [(4, -1, 0xc, 478), (4, 0x1b, 0xc, 482), (2, 7, 0xb, 486), (2, 0x19, 0xb, 490), (0, 0x10, 7, 494), (0, 0x10, 7, 498)];
-
-    // seg20:0745 ff. (view 0): offset of a runway light per remaining step
-    private static readonly (int X, int Y)[][] RunwayLightSteps =
-    [
-        [(0, 14), (24, 1), (16, 5), (8, 9)], [(28, 14), (4, 1), (12, 4), (20, 9)], [(7, 11), (22, 2)], [(26, 12), (11, 3)],
-    ];
 
     private bool HasFigure(int kind, int row, int col) => _figures.Any(f => f.Kind == kind && f.Row == row && f.Col == col);
 
@@ -82,15 +72,15 @@ public sealed partial class GameState
                         for (var k = 0; k < TennisScenes.Length; k++)
                         {
                             var (x, y, frame) = TennisScenes[k];
-                            if (!HasFigure(0x4d + k, row + ActivityCells[1].Row, col + ActivityCells[1].Col))
+                            if (!HasFigure(0x4d + k, row + ActivityCells[View][1].Row, col + ActivityCells[View][1].Col))
                             {
-                                AddScene(0x4d + k, row + ActivityCells[1].Row, col + ActivityCells[1].Col, x, y, frame, 0x3c);
+                                AddScene(0x4d + k, row + ActivityCells[View][1].Row, col + ActivityCells[View][1].Col, x, y, frame, 0x3c);
                             }
                         }
 
                         break;
                     case >= ShowFirst and <= ShowLast when variant == 0:
-                        var show = ShowCells[obj - ShowFirst];
+                        var show = ShowCells[View][obj - ShowFirst];
                         if (!HasFigure(0x41, row + show.Row, col + show.Col))
                         {
                             AddScene(0x41, row + show.Row, col + show.Col, 0x12, 0xc, 0x229, 0xff);
@@ -113,7 +103,7 @@ public sealed partial class GameState
 
                         if (obj >= BigHarbourFirst && variant == 0)
                         {
-                            var crane = CraneCells[obj - BigHarbourFirst];
+                            var crane = CraneCells[View][obj - BigHarbourFirst];
                             if (_figureRandom.Next(10) == 1 && !HasFigure(0x33, row + crane.Row, col + crane.Col))
                             {
                                 AddScene(0x33, row + crane.Row, col + crane.Col, 0x1a, -7, 0x1c6, 7);
@@ -157,16 +147,16 @@ public sealed partial class GameState
         }
 
         var (steps, x, y, frame) = RunwayLights[light.Kind - 0x35];
-        var figure = new Figure { Kind = light.Kind, Row = row, Col = col, OffsetX = x, OffsetY = y, Frame = frame, Legs = light.Length, LegCells = steps };
+        var figure = new Figure { Kind = light.Kind, Row = row, Col = col, OffsetX = x, OffsetY = y, Frame = RunwayLightFrames[View][light.Kind - 0x35], Legs = light.Length, LegCells = steps };
         RunwayLightOffset(figure);
         _figures.Add(figure);
     }
 
-    private static void RunwayLightOffset(Figure light)
+    private void RunwayLightOffset(Figure light)
     {
-        if (light.Kind <= 0x38 && light.LegCells >= 0 && light.LegCells < RunwayLightSteps[light.Kind - 0x35].Length)
+        if (light.Kind <= 0x38 && light.LegCells >= 0 && light.LegCells < RunwayLightSteps[View][light.Kind - 0x35].Length)
         {
-            (light.OffsetX, light.OffsetY) = RunwayLightSteps[light.Kind - 0x35][light.LegCells];
+            (light.OffsetX, light.OffsetY) = RunwayLightSteps[View][light.Kind - 0x35][light.LegCells];
         }
     }
 
@@ -216,7 +206,7 @@ public sealed partial class GameState
             light.Step = 1;
         }
 
-        light.Frame = RunwayLights[light.Kind - 0x35].Frame + light.Step;
+        light.Frame = RunwayLightFrames[View][light.Kind - 0x35] + light.Step;
         return true;
     }
 

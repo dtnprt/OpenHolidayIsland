@@ -231,11 +231,12 @@ public sealed partial class GameState
         var direction = ways.Way(car.Phase, car.Step, 2);
         if (direction < 8)
         {
-            car.Frame = CarFirstFrame + ((car.Kind - FigureKind.Car1) * 8) + direction;
+            car.Frame = CarFirstFrame + ((car.Kind - FigureKind.Car1) * 8) + Look(direction);
         }
 
-        car.OffsetX = ways.Way(car.Phase, car.Step, 0);
-        car.OffsetY = ways.Way(car.Phase, car.Step, 1);
+        var lane = car.Phase is >= 0 and < 40 ? ViewWays[View][car.Phase] : car.Phase; // DS:34E0
+        car.OffsetX = ways.Way(lane, car.Step, 0);
+        car.OffsetY = ways.Way(lane, car.Step, 1);
         if (GroundAt(car.Row, car.Col) is 0x60 or 0x61 or 99 or 100)
         {
             car.OffsetY -= 9;

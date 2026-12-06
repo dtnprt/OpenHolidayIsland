@@ -222,7 +222,7 @@ public sealed partial class GameState
         plane.Direction = phase;
         plane.Phase = rail;
         plane.Step = restart ? 0 : RailTurn[rail];
-        plane.Frame = ((plane.Kind - FigureKind.PlaneA) * 8) + PlaneFirstFrame + (fromRail ? AirRail(rail, plane.Step, 2) & 7 : rail & 7);
+        plane.Frame = ((plane.Kind - FigureKind.PlaneA) * 8) + PlaneFirstFrame + Look(fromRail ? AirRail(rail, plane.Step, 2) : rail);
     }
 
     private void PlaneToCorner(Figure plane)
@@ -395,7 +395,7 @@ public sealed partial class GameState
                 plane.Phase = phase == WaitA ? 10 : 0xd;
                 plane.Step = RailTurn[plane.Phase];
                 (plane.GoalRow, plane.GoalCol) = NearestCorner(plane.Row, plane.Col);
-                plane.Frame = ((plane.Kind - FigureKind.PlaneA) * 8) + PlaneFirstFrame + (AirRail(plane.Phase, plane.Step, 2) & 7);
+                plane.Frame = ((plane.Kind - FigureKind.PlaneA) * 8) + PlaneFirstFrame + Look(AirRail(plane.Phase, plane.Step, 2));
             }
             else
             {
@@ -514,7 +514,8 @@ public sealed partial class GameState
 
     private void PlacePlane(Figure plane)
     {
-        int x = AirRail(plane.Phase, plane.Step, 0), y = AirRail(plane.Phase, plane.Step, 1), look = AirRail(plane.Phase, plane.Step, 2) & 7;
+        var drawn = plane.Phase is >= 0 and < 16 ? ViewRails[View][plane.Phase] : plane.Phase; // DS:3430
+        int x = AirRail(drawn, plane.Step, 0), y = AirRail(drawn, plane.Step, 1), look = Look(AirRail(plane.Phase, plane.Step, 2));
         plane.Frame = ((plane.Kind - FigureKind.PlaneA) * 8) + PlaneFirstFrame + look;
         plane.OffsetX = x;
         plane.OffsetY = y;
@@ -682,10 +683,11 @@ public sealed partial class GameState
     {
         var paths = BoatPaths();
         var rail = (heli.Direction * 16) + heli.Step;
-        var look = rail < paths.Length && paths[rail].Length > 2 ? paths[rail][2] & 7 : heli.Direction;
+        var look = Look(rail < paths.Length && paths[rail].Length > 2 ? paths[rail][2] : heli.Direction);
+        var drawn = heli.Direction is >= 0 and < 16 ? ViewRails[View][heli.Direction] : heli.Direction; // DS:3430
         heli.Frame = look + HelicopterFrame + (((heli.Level + heli.Step) & 1) * 8);
-        heli.OffsetX = AirRail(heli.Direction, heli.Step, 0);
-        heli.OffsetY = AirRail(heli.Direction, heli.Step, 1);
+        heli.OffsetX = AirRail(drawn, heli.Step, 0);
+        heli.OffsetY = AirRail(drawn, heli.Step, 1);
         heli.Altitude = heli.Level + 5 - HighestCorner(heli.Row, heli.Col);
         if (heli.Partner is { } shadow)
         {

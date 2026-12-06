@@ -487,7 +487,7 @@ public sealed partial class GameUi
         _endMusic = string.Empty;
         End = null;
         State = state;
-        Renderer = new IsoMapRenderer(state.Session, tables, new AtlasLibrary(state.Session.Installation)) { Figures = state.Figures };
+        Renderer = new IsoMapRenderer(state.Session, tables, new AtlasLibrary(state.Session.Installation)) { Figures = state.Figures, Rotation = state.View };
         if (!state.StartedFromFile && state.Date.Year < 1996)
         {
             state.AdvanceDay(); // a new random island opens on 1 January with the first settlement done

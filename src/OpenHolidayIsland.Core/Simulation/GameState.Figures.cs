@@ -25,7 +25,6 @@ public sealed partial class GameState
     ];
 
     // Step of a whale per view (DS:3CD4); the map is always seen in view 0 so far.
-    private static readonly (int Row, int Col)[] WhaleSteps = [(-1, 1), (-1, -1), (1, -1), (1, 1)];
 
     // Steps (row, column) per direction 0..7 (DS:3660) and the first count of a path in that direction (DS:3C64).
     private static readonly (int Row, int Col)[] Steps = [(-1, 0), (-1, -1), (0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1)];
@@ -53,8 +52,12 @@ public sealed partial class GameState
     public (int Row, int Col) FigureFocus { get; set; } = (125, 125);
 
     /// <summary>Lets every figure take one step (the original does this about ten times a second).</summary>
+    /// <summary>Counts the figure ticks; the picture of the map is out of date when it changes.</summary>
+    public int FigureTick { get; private set; }
+
     public void AnimateFigures()
     {
+        FigureTick++;
         for (var i = _figures.Count - 1; i >= 0; i--)
         {
             var figure = _figures[i];
@@ -177,8 +180,7 @@ public sealed partial class GameState
             return;
         }
 
-        // DS:3CD4: in one view all whales swim the same way
-        var (dr, dc) = WhaleSteps[0];
+        var (dr, dc) = WhaleSteps[View];
         int row = whale.Row + dr, col = whale.Col + dc;
         if (Inner(row, col) && OpenWater(row, col))
         {
@@ -297,7 +299,7 @@ public sealed partial class GameState
             };
             NewBoatGoal(boat);
             SteerBoat(boat);
-            boat.Frame = (boat.Kind == FigureKind.BoatBlue ? BoatFirstFrame : BoatFirstFrame + 8) + boat.Direction;
+            boat.Frame = (boat.Kind == FigureKind.BoatBlue ? BoatFirstFrame : BoatFirstFrame + 8) + Look(boat.Direction);
             _figures.Add(boat);
             return;
         }
@@ -374,9 +376,23 @@ public sealed partial class GameState
             point = paths[(boat.Direction * 16) + boat.Age];
         }
 
+        PlaceBoat(boat);
+        return true;
+    }
+
+    /// <summary>seg18:6EE7: picture and points of a boat in the current view.</summary>
+    private void PlaceBoat(Figure boat)
+    {
+        var paths = BoatPaths();
+        var step = Math.Clamp(boat.Age, 0, 15);
+        if ((boat.Direction * 16) + step >= paths.Length)
+        {
+            return;
+        }
+
+        var point = paths[(Look(boat.Direction) * 16) + step];
         boat.OffsetX = point[0];
         boat.OffsetY = point[1];
-        boat.Frame = point[2] + (boat.Kind == FigureKind.BoatBlue ? BoatFirstFrame : BoatFirstFrame + 8);
-        return true;
+        boat.Frame = Look(paths[(boat.Direction * 16) + step][2]) + (boat.Kind == FigureKind.BoatBlue ? BoatFirstFrame : BoatFirstFrame + 8);
     }
 }

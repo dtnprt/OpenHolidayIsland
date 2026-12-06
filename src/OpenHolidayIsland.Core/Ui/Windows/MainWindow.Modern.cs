@@ -304,11 +304,42 @@ public sealed partial class MainWindow
     private void PaintZoomButtons(UiCanvas canvas)
     {
         var free = FreeArea(Ui);
-        var panel = new UiRect(Ui.Settings.Toolbar == ToolbarSide.Right ? free.Right - 38 : Width - 44, free.Bottom - 100, 36, 94);
+        var panel = new UiRect(Ui.Settings.Toolbar == ToolbarSide.Right ? free.Right - 38 : Width - 44, free.Bottom - 164, 36, 158);
         Hud(canvas, panel);
         ModernButton(canvas, new UiRect(panel.X + 4, panel.Y + 4, 28, 28), "+", () => ZoomBy(1), flat: true, help: "Vergrößern (+, Strg+Rad)");
         ModernButton(canvas, new UiRect(panel.X + 4, panel.Y + 33, 28, 28), "1:1", () => SetZoom(Ui.MapEnlargement), flat: Zoom != Ui.MapEnlargement, help: "Normalgröße (0)");
         ModernButton(canvas, new UiRect(panel.X + 4, panel.Y + 62, 28, 28), "−", () => ZoomBy(-1), flat: true, help: "Verkleinern (-, Strg+Rad)");
+        canvas.Fill(panel.X + 8, panel.Y + 95, 20, 1, Theme.Muted);
+        var left = new UiRect(panel.X + 4, panel.Y + 97, 28, 28);
+        var right = new UiRect(panel.X + 4, panel.Y + 126, 28, 28);
+        ModernButton(canvas, left, string.Empty, () => Rotate(-1), flat: true, help: "Karte links herum drehen (Q)");
+        ModernButton(canvas, right, string.Empty, () => Rotate(1), flat: true, help: "Karte rechts herum drehen (E)");
+        RotateIcon(canvas, left, clockwise: false);
+        RotateIcon(canvas, right, clockwise: true);
+    }
+
+    /// <summary>A three-quarter circle with an arrow head, drawn with lines (the font has no such sign).</summary>
+    private static void RotateIcon(UiCanvas canvas, UiRect rect, bool clockwise)
+    {
+        double cx = rect.X + (rect.Width / 2.0), cy = rect.Y + (rect.Height / 2.0), radius = 7;
+        var sign = clockwise ? 1 : -1;
+        (int X, int Y) Point(double degrees) => (
+            (int)Math.Round(cx + (sign * radius * Math.Sin(degrees * Math.PI / 180))),
+            (int)Math.Round(cy - (radius * Math.Cos(degrees * Math.PI / 180))));
+        for (var a = 0; a < 270; a += 15)
+        {
+            var (x0, y0) = Point(a);
+            var (x1, y1) = Point(a + 15);
+            canvas.Line(x0, y0, x1, y1, Theme.White);
+            canvas.Line(x0, y0 + 1, x1, y1 + 1, Theme.White);
+        }
+
+        // arrow head at the start of the arc, pointing on in the turning direction
+        var (tx, ty) = Point(0);
+        canvas.Line(tx, ty, tx - (sign * 4), ty - 4, Theme.White);
+        canvas.Line(tx, ty, tx - (sign * 4), ty + 4, Theme.White);
+        canvas.Line(tx, ty + 1, tx - (sign * 4), ty - 3, Theme.White);
+        canvas.Line(tx, ty + 1, tx - (sign * 4), ty + 5, Theme.White);
     }
 
     private void PaintNotices(UiCanvas canvas)

@@ -193,10 +193,23 @@ public sealed partial class GameState
             ship.Wait--;
         }
 
-        var at = paths[(ship.Direction * 16) + Math.Clamp(ship.Step, 0, 15)];
-        ship.Frame = ShipFirstFrame + ((ship.Kind - FigureKind.Ship1) * 8) + (at[2] & 7);
+        PlaceShip(ship);
+        return true;
+    }
+
+    /// <summary>seg18:6CBA: picture and points of a ship in the current view.</summary>
+    private void PlaceShip(Figure ship)
+    {
+        var paths = BoatPaths();
+        var step = Math.Clamp(ship.Step, 0, 15);
+        if ((ship.Direction * 16) + step >= paths.Length || ship.Direction is < 0 or > 7)
+        {
+            return;
+        }
+
+        var at = paths[(Look(ship.Direction) * 16) + step];
+        ship.Frame = ShipFirstFrame + ((ship.Kind - FigureKind.Ship1) * 8) + Look(paths[(ship.Direction * 16) + step][2]);
         ship.OffsetX = at[0];
         ship.OffsetY = at[1];
-        return true;
     }
 }

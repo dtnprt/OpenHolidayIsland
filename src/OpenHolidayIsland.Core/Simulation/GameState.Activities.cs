@@ -22,9 +22,6 @@ public sealed partial class GameState
         (0x48, 0x28, 0, true), (0x39, 0x29, -1, false),
     ];
 
-    // DS:34B0 for the view the maps start in: three cell offsets from the building's origin
-    private static readonly (int Row, int Col)[] ActivityCells = [(1, 1), (2, 2), (3, 3)];
-
     private sealed record Activity(int Offset, int OffsetX, int OffsetY, int Count, Func<int, int> Frame);
 
     private static readonly Dictionary<int, Activity> Activities = new()
@@ -207,8 +204,8 @@ public sealed partial class GameState
         int r = row, c = col;
         if (activity.Offset >= 0)
         {
-            r += ActivityCells[activity.Offset].Row;
-            c += ActivityCells[activity.Offset].Col;
+            r += ActivityCells[View][activity.Offset].Row;
+            c += ActivityCells[View][activity.Offset].Col;
         }
 
         if (!Inside(r, c) || _figures.Any(f => f.Kind == kind && f.Row == r && f.Col == c))

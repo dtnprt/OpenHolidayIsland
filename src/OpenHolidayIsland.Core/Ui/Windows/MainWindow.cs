@@ -45,7 +45,7 @@ public sealed partial class MainWindow : UiWindow
 
     private readonly GameState _state;
     private RgbaImage? _layer;
-    private (int X, int Y, double Zoom, bool Owner)? _layerKey;
+    private (int X, int Y, double Zoom, bool Owner, int Figures)? _layerKey;
     private readonly IsoMapRenderer _renderer;
     private readonly List<(int Row, int Col, string Text, double Left)> _popups = [];
     private (int Row, int Col) _lastPainted = (-1, -1);
@@ -146,6 +146,7 @@ public sealed partial class MainWindow : UiWindow
     {
         var (row, col) = CenterCell;
         _renderer.Rotation += quarters;
+        _state.SetView(_renderer.Rotation);
         _layerKey = null;
         CenterOn(Math.Clamp(row, 1, 249), Math.Clamp(col, 1, 249));
         Ui.Invalidate();
@@ -563,7 +564,8 @@ public sealed partial class MainWindow : UiWindow
         // One pixel per unit is enough where both the zoom and the display scale are whole; otherwise the layer
         // is drawn in display pixels, so that no map pixel is enlarged unevenly.
         var detail = Zoom == Math.Floor(Zoom) && canvas.Scale == Math.Floor(canvas.Scale) ? 1 : canvas.Scale;
-        var key = (vx, vy, Zoom, Ui.Settings.Border == BorderMode.Owner);
+        // The figures are drawn into the layer (buildings in front hide them), so it follows their ticks.
+        var key = (vx, vy, Zoom, Ui.Settings.Border == BorderMode.Owner, _state.Figures.Count > 0 ? _state.FigureTick : 0);
         var (width, height) = (UiCanvas.ToPixels(area.Width, detail), UiCanvas.ToPixels(area.Height, detail));
         if (_layer is null || _layer.Width != width || _layer.Height != height)
         {

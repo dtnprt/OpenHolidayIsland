@@ -291,7 +291,7 @@ public sealed class IsoMapRenderer
         var frames = _tables.AnimationFrames;
         foreach (var figure in figures)
         {
-            var frameIndex = ViewFrame(figure.Frame);
+            var frameIndex = figure.Frame; // the simulation keeps pictures and points for the view (GameState.SetView)
             if ((uint)frameIndex >= (uint)frames.Count)
             {
                 continue;
@@ -301,8 +301,7 @@ public sealed class IsoMapRenderer
             var (viewRow, viewCol) = MapToView(figure.Row, figure.Col);
             var (wx, wy) = CellToWorld(viewRow, viewCol);
             var elevation = figure.Row is >= 1 and <= 249 && figure.Col is >= 1 and <= 249 ? Lift(figure.Row, figure.Col) : 0; // ships and planes start at the corners
-            var (fx, fy) = TurnOffset(figure.OffsetX, figure.OffsetY);
-            int ox = fx - (figure.Centered ? frame.Width / 2 : 0), oy = fy - (figure.Centered ? frame.Height / 2 : 0);
+            int ox = figure.OffsetX - (figure.Centered ? frame.Width / 2 : 0), oy = figure.OffsetY - (figure.Centered ? frame.Height / 2 : 0);
             int x = wx - 32 + ox, y = wy - 25 - (elevation * HeightStep) + oy - figure.Altitude;
             if (x + frame.Width < viewX || x > viewX + viewWidth || y + frame.Height < viewY || y > viewY + viewHeight)
             {
@@ -312,44 +311,6 @@ public sealed class IsoMapRenderer
             var image = _atlases.GetSprite(frame.Page, frame.X, frame.Y, frame.Width, frame.Height, frame.MaskX, frame.MaskY);
             yield return (viewRow + viewCol + (figure.Altitude > 0 ? 60 : 0), new DrawItem(image, x, y));
         }
-    }
-
-    // Pictures in groups of eight directions: planes, their shadows and cars (0x6B..0xCA), boats and ships
-    // (0x123..0x14A). A turned view looks two directions further round (DS:33F0).
-    private int ViewFrame(int frame)
-    {
-        if (_rotation == 0)
-        {
-            return frame;
-        }
-
-        var start = frame is >= 0x6b and < 0xcb ? 0x6b : frame is >= 0x123 and < 0x14b ? 0x123 : -1;
-        if (start < 0)
-        {
-            return frame;
-        }
-
-        var look = (frame - start) % 8;
-        return frame - look + ((look + 8 - (2 * _rotation)) % 8);
-    }
-
-    // Figure offsets are pixels of view 0 around the cell centre (31, 15); turned with the map. The pictures
-    // turn by ViewFrame.
-    private (int X, int Y) TurnOffset(int x, int y)
-    {
-        if (_rotation == 0)
-        {
-            return (x, y);
-        }
-
-        double u = (x - 31) / (double)TileHalfWidth, v = (y - 15) / (double)TileHalfHeight;
-        double di = (u + v) / 2, dj = (v - u) / 2;
-        for (var r = _rotation; r > 0; r--)
-        {
-            (di, dj) = (dj, -di);
-        }
-
-        return (31 + (int)Math.Round(TileHalfWidth * (di - dj)), 15 + (int)Math.Round(TileHalfHeight * (di + dj)));
     }
 
     private const int OwnerGrid = 5;

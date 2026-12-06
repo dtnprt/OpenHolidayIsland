@@ -59,6 +59,9 @@ public sealed class SaveData
 
     public List<ScheduledEvent> Schedule { get; set; } = [];
 
+    /// <summary>The view the map was seen in, 0..3.</summary>
+    public int View { get; set; }
+
     /// <summary>Bookings still due in the month the scenario started in (absent in older saves).</summary>
     public FirstMonth? FirstMonth { get; set; }
 
@@ -132,6 +135,7 @@ public sealed partial class GameState
             Renovation = RenovationLevel,
             Insured = Insured,
             FirstMonth = _firstMonth,
+            View = View,
             Difficulty = Difficulty,
             MaxDebt = MaxDebt,
             Reputations = _reputation,
@@ -207,6 +211,7 @@ public sealed partial class GameState
             LastYear = new Ledger { Values = data.LastYear },
         };
         state._firstMonth = data.FirstMonth;
+        state.View = data.View & 3;
         state.SetAdvertising(data.Advertising);
         state.SetRenovation(data.Renovation);
         if (data.Opponents is { } opponents)
