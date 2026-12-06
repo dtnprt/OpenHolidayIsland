@@ -30,6 +30,15 @@ public sealed partial class GameState
     private static readonly Dictionary<int, Activity> Activities = new()
     {
         [0x04] = new(-1, 0, 0, 0xff, s => (s % 10) + 0x18),
+        [0x19] = new(-1, 0x1f, 0x10, 8, s => s + 0xdb),
+        [0x25] = new(-1, 0x1f, 0x10, 8, s => s + 0x14b),
+        [0x26] = new(-1, 6, -4, 0x14, s => s + 0x153),
+        [0x33] = new(-1, 0x1a, -7, 7, s => s + 0x1c6),
+        [0x41] = new(-1, 0x12, 0xc, 0xff, s => (s % 10) + 0x229),
+        [0x4d] = new(-1, 0, -55, 0x3c, s => (s % 10) + 0x297),
+        [0x4e] = new(-1, 0x40, -23, 0x3c, s => (s % 10) + 0x2a1),
+        [0x4f] = new(-1, 0, 9, 0x3c, s => (s % 10) + 0x297),
+        [0x50] = new(-1, 0, -23, 0x3c, s => (s % 10) + 0x297),
         [0x1a] = new(0, 34, -13, 12, s => s + 0xe3),
         [0x1b] = new(0, 6, -11, 40, s => (s / 2) + 0xef),
         [0x1c] = new(1, 50, -7, 8, s => s + 0x103),
@@ -94,7 +103,8 @@ public sealed partial class GameState
         _activityPhase = (_activityPhase + 1) % ActivityCycle;
         foreach (var b in _buildings.Values)
         {
-            if (Math.Abs(b.Row - FigureFocus.Row) + Math.Abs(b.Col - FigureFocus.Col) > ActivityReach)
+            if (Math.Abs(b.Row - FigureFocus.Row) + Math.Abs(b.Col - FigureFocus.Col) > ActivityReach &&
+                b.Type is not (HelicopterBuilding or (>= FirstAirport and <= LastAirport) or (>= FirstHarbour and <= LastHarbour)))
             {
                 continue;
             }
@@ -144,6 +154,16 @@ public sealed partial class GameState
             }
         }
 
+        if (obj == HelicopterBuilding)
+        {
+            if (!_figures.Any(f => f.Kind == FigureKind.Helicopter && f.HomeRow == row && f.HomeCol == col))
+            {
+                AddHelicopter(row, col);
+            }
+
+            return;
+        }
+
         if (variant != 0)
         {
             return;
@@ -151,6 +171,24 @@ public sealed partial class GameState
 
         switch (obj)
         {
+            case >= FirstAirport and <= LastAirport:
+                if (_figureRandom.Next(35) == 12)
+                {
+                    var kind = FigureKind.PlaneA + _figureRandom.Next(3);
+                    if (!HasFigure(kind, row, col))
+                    {
+                        AddAirportPlane(kind, row, col);
+                    }
+                }
+
+                break;
+            case >= FirstHarbour and <= LastHarbour:
+                if (_figureRandom.Next(30) < 1 && !AnyFigure(row, col))
+                {
+                    AddShip(FigureKind.Ship1 + _figureRandom.Next(3), row, col);
+                }
+
+                break;
             case 0x49:
                 Send(_figureRandom.Next(2) == 1 ? 0x44 : 0x45, row, col);
                 break;

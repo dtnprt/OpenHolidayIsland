@@ -17,7 +17,6 @@ public sealed partial class GameState
     private const int WhaleLife = 700;
     private const int SharkLife = 255;
     private const int OilLife = 30;
-    private const int MaxWhales = 2;
 
     private static readonly int[] FrameSequence =
     [
@@ -25,7 +24,7 @@ public sealed partial class GameState
         35, 29, 29, 29, 29, 29, 28, 27, 26, 25, 24, 23, 23, 23, 23, 23, 23,
     ];
 
-    // Step of a whale per tour (DS:3CD4, view 0): towards one of the four map sides.
+    // Step of a whale per view (DS:3CD4); the map is always seen in view 0 so far.
     private static readonly (int Row, int Col)[] WhaleSteps = [(-1, 1), (-1, -1), (1, -1), (1, 1)];
 
     // Steps (row, column) per direction 0..7 (DS:3660) and the first count of a path in that direction (DS:3C64).
@@ -40,15 +39,8 @@ public sealed partial class GameState
     private const int HarborReach = 24;
 
     private const int ShipFirstFrame = 0x133;
-    private const int ShipDistance = 22;
-    private const int ShipWait = 150;
-    private const int ShipTicksPerCell = 10;
     private const int PlaneFirstFrame = 0x6b;
     private const int ShadowFirstFrame = 0x83;
-    private const int PlaneStartAltitude = 220;
-    private const int PlaneTicksPerCell = 6;
-    private const int PlaneDistance = 40;
-    private const int PlaneApproach = 14;
 
     private int[][]? _boatPaths;
 
@@ -88,10 +80,30 @@ public sealed partial class GameState
                 case >= FigureKind.PlaneA and <= FigureKind.PlaneC:
                     if (!MovePlane(figure))
                     {
-                        _figures.RemoveAll(f => f == figure || (f.Kind == figure.Kind + 3 && f.Tag == figure.Tag));
+                        RemoveAir(figure);
                         i = Math.Min(i, _figures.Count);
                     }
 
+                    break;
+                case FigureKind.Helicopter:
+                    if (!MoveHelicopter(figure))
+                    {
+                        RemoveAir(figure);
+                        i = Math.Min(i, _figures.Count);
+                    }
+
+                    break;
+                case FigureKind.HelicopterShadow:
+                    break;
+                case >= 0x35 and <= 0x3a:
+                    if (!MoveRunwayLight(figure))
+                    {
+                        _figures.RemoveAt(i);
+                    }
+
+                    break;
+                case FigureKind.Shark:
+                    figure.Frame = FrameSequence[((figure.Age + figure.Row + figure.Col) % 12) + 10] + WhaleFrameBase;
                     break;
                 case >= FigureKind.Car1 and <= FigureKind.Car6:
                     MoveCar(figure);
@@ -123,11 +135,6 @@ public sealed partial class GameState
             }
         }
 
-        if (!_figures.Any(f => f.Kind is >= FigureKind.PlaneA and <= FigureKind.PlaneC) && _figureRandom.Next(250) == 0)
-        {
-            AddPlane();
-        }
-
         RunActivities();
 
         if (_figureRandom.Next(40) == 0)
@@ -135,48 +142,31 @@ public sealed partial class GameState
             AdjustCars();
         }
 
-        if (!_figures.Any(f => f.Kind is >= FigureKind.Ship1 and <= FigureKind.Ship3) && _figureRandom.Next(200) == 0)
-        {
-            AddShip();
-        }
-
         if (_figures.Count(f => f.Kind is FigureKind.BoatBlue or FigureKind.BoatRed) < MaxBoats && _figureRandom.Next(80) == 0)
         {
             AddBoat();
         }
 
-        if (_figures.Count(f => f.Kind == FigureKind.Whale) < MaxWhales && _figureRandom.Next(300) == 0)
-        {
-            AddWhale();
-        }
+        SpawnSceneFigures();
     }
 
     private bool OpenWater(int row, int col) =>
         Inside(row, col) && IsOpenSea(row, col) && _session.RuntimeGrids[ShapeLayer].GetValue(row, col) == FlatShape &&
         !_figures.Any(f => f.Row == row && f.Col == col);
 
-    private void AddWhale()
+    private void AddWhale(int row, int col)
     {
-        for (var tries = 0; tries < 40; tries++)
+        var age = WhaleTicksPerCell - ((row + col) % WhaleTicksPerCell);
+        _figures.Add(new Figure
         {
-            int row = FigureFocus.Row + _figureRandom.Next(-14, 15), col = FigureFocus.Col + _figureRandom.Next(-14, 15);
-            if (!OpenWater(row, col))
-            {
-                continue;
-            }
-
-            var age = WhaleTicksPerCell - ((row + col) % WhaleTicksPerCell);
-            _figures.Add(new Figure
-            {
-                Kind = FigureKind.Whale,
-                Row = row,
-                Col = col,
-                Age = age,
-                Life = age + WhaleLife,
-                Frame = FrameSequence[((age + row + col) % WhaleTicksPerCell) + 0x16] + WhaleFrameBase,
-            });
-            return;
-        }
+            Kind = FigureKind.Whale,
+            Row = row,
+            Col = col,
+            Age = age,
+            Life = age + WhaleLife,
+            Frame = FrameSequence[((age + row + col) % WhaleTicksPerCell) + 0x16] + WhaleFrameBase,
+        });
+        Hear("WAAL", row, col);
     }
 
     private void MoveWhale(Figure whale, int index)
@@ -187,12 +177,14 @@ public sealed partial class GameState
             return;
         }
 
-        var (dr, dc) = WhaleSteps[(whale.Row + whale.Col) % WhaleSteps.Length];
+        // DS:3CD4: in one view all whales swim the same way
+        var (dr, dc) = WhaleSteps[0];
         int row = whale.Row + dr, col = whale.Col + dc;
-        if (OpenWater(row, col))
+        if (Inner(row, col) && OpenWater(row, col))
         {
             whale.Row = row;
             whale.Col = col;
+            Hear("WAAL", row, col);
         }
         else
         {
@@ -385,194 +377,6 @@ public sealed partial class GameState
         boat.OffsetX = point[0];
         boat.OffsetY = point[1];
         boat.Frame = point[2] + (boat.Kind == FigureKind.BoatBlue ? BoatFirstFrame : BoatFirstFrame + 8);
-        return true;
-    }
-
-    private static int PlaneTag;
-
-    /// <summary>A plane comes in to land at an airport near the view; its shadow runs along the ground.</summary>
-    private void AddPlane()
-    {
-        var airports = _buildings.Values
-            .Where(b => b.Info.Category == BuildingCategory.Airport &&
-                        Math.Abs(b.Row - FigureFocus.Row) + Math.Abs(b.Col - FigureFocus.Col) < HarborReach)
-            .ToList();
-        if (airports.Count == 0)
-        {
-            return;
-        }
-
-        var airport = airports[_figureRandom.Next(airports.Count)];
-        var direction = _figureRandom.Next(8);
-        var (dr, dc) = Steps[direction];
-        double x = airport.Row - (dr * PlaneDistance), y = airport.Col - (dc * PlaneDistance);
-        var shorten = 0;
-        while (!Inside((int)x, (int)y) && shorten++ < PlaneDistance)
-        {
-            x += dr;
-            y += dc;
-        }
-
-        var tag = ++PlaneTag;
-        var kind = FigureKind.PlaneA + _figureRandom.Next(3);
-        Figure Make(int k, int altitude) => new()
-        {
-            Kind = k,
-            Direction = direction,
-            X = x,
-            Y = y,
-            Row = (int)Math.Round(x),
-            Col = (int)Math.Round(y),
-            GoalRow = airport.Row,
-            GoalCol = airport.Col,
-            Altitude = altitude,
-            Tag = tag,
-            Frame = ((k < FigureKind.ShadowA ? k - FigureKind.PlaneA : k - FigureKind.ShadowA) * 8) + (k < FigureKind.ShadowA ? PlaneFirstFrame : ShadowFirstFrame) + direction,
-        };
-        _figures.Add(Make(kind + 3, 0));
-        _figures.Add(Make(kind, PlaneStartAltitude));
-    }
-
-    /// <summary>Flies one tick; false once it has landed. The shadow follows the plane.</summary>
-    private bool MovePlane(Figure plane)
-    {
-        var (dr, dc) = Steps[plane.Direction];
-        var step = 1.0 / PlaneTicksPerCell;
-        plane.X += dr * step;
-        plane.Y += dc * step;
-        var left = Math.Abs(plane.GoalRow - plane.X) + Math.Abs(plane.GoalCol - plane.Y);
-        if ((dr != 0 && (plane.GoalRow - plane.X) * dr <= 0) || (dr == 0 && (plane.GoalCol - plane.Y) * dc <= 0))
-        {
-            return false;
-        }
-
-        plane.Altitude = (int)(PlaneStartAltitude * Math.Min(1.0, left / (PlaneApproach * (dr != 0 && dc != 0 ? 2 : 1))));
-        Place(plane);
-        foreach (var shadow in _figures.Where(f => f.Kind == plane.Kind + 3 && f.Tag == plane.Tag))
-        {
-            shadow.X = plane.X;
-            shadow.Y = plane.Y;
-            Place(shadow);
-        }
-
-        return true;
-    }
-
-    private static void Place(Figure f)
-    {
-        f.Row = (int)Math.Round(f.X);
-        f.Col = (int)Math.Round(f.Y);
-        double fr = f.X - f.Row, fc = f.Y - f.Col;
-        f.OffsetX = (int)Math.Round(32 * (fr - fc));
-        f.OffsetY = (int)Math.Round(16 * (fr + fc));
-    }
-
-    private bool ShipWater(int row, int col) =>
-        Inside(row, col) && _session.RuntimeGrids[GroundLayer].GetValue(row, col) == SeaGround &&
-        _session.RuntimeGrids[ShapeLayer].GetValue(row, col) == FlatShape &&
-        _session.RuntimeGrids[BuildingLayer].GetValue(row, col) == NoBuilding;
-
-    /// <summary>A ship comes in over open water to a harbour (simplified: straight line, no corner start).</summary>
-    private void AddShip()
-    {
-        var harbors = _buildings.Values
-            .Where(b => b.Info.Category == BuildingCategory.Harbor &&
-                        Math.Abs(b.Row - FigureFocus.Row) + Math.Abs(b.Col - FigureFocus.Col) < HarborReach)
-            .ToList();
-        if (harbors.Count == 0)
-        {
-            return;
-        }
-
-        var harbor = harbors[_figureRandom.Next(harbors.Count)];
-        (int Row, int Col)? goal = null;
-        for (var radius = 1; radius <= 3 && goal is null; radius++)
-        {
-            for (var dr = -radius; dr <= radius && goal is null; dr++)
-            {
-                for (var dc = -radius; dc <= radius; dc++)
-                {
-                    if (ShipWater(harbor.Row + dr, harbor.Col + dc))
-                    {
-                        goal = (harbor.Row + dr, harbor.Col + dc);
-                        break;
-                    }
-                }
-            }
-        }
-
-        if (goal is not { } g)
-        {
-            return;
-        }
-
-        var first = _figureRandom.Next(8);
-        for (var k = 0; k < 8; k++)
-        {
-            var direction = (first + k) % 8;
-            var (dr, dc) = Steps[direction];
-            var length = 0;
-            while (length < ShipDistance && ShipWater(g.Row - (dr * (length + 1)), g.Col - (dc * (length + 1))))
-            {
-                length++;
-            }
-
-            if (length < 8)
-            {
-                continue;
-            }
-
-            var ship = new Figure
-            {
-                Kind = FigureKind.Ship1 + _figureRandom.Next(3),
-                Direction = direction,
-                X = g.Row - (dr * length),
-                Y = g.Col - (dc * length),
-                GoalRow = g.Row,
-                GoalCol = g.Col,
-                Centered = true,
-                Phase = 0,
-            };
-            ship.Frame = ShipFirstFrame + ((ship.Kind - FigureKind.Ship1) * 8) + direction;
-            Place(ship);
-            _figures.Add(ship);
-            return;
-        }
-    }
-
-    /// <summary>Phase 0: arriving, 1..: waiting, -1: leaving. False once it is gone.</summary>
-    private bool MoveShip(Figure ship)
-    {
-        var (dr, dc) = Steps[ship.Direction];
-        if (ship.Phase == 0)
-        {
-            ship.X += dr / (double)ShipTicksPerCell;
-            ship.Y += dc / (double)ShipTicksPerCell;
-            if ((ship.GoalRow - ship.X) * dr + (ship.GoalCol - ship.Y) * dc <= 0)
-            {
-                ship.Phase = 1;
-            }
-        }
-        else if (ship.Phase > 0)
-        {
-            if (++ship.Phase > ShipWait)
-            {
-                ship.Phase = -1;
-                ship.Direction = (ship.Direction + 4) % 8;
-                ship.Frame = ShipFirstFrame + ((ship.Kind - FigureKind.Ship1) * 8) + ship.Direction;
-            }
-        }
-        else
-        {
-            ship.X += dr / (double)ShipTicksPerCell;
-            ship.Y += dc / (double)ShipTicksPerCell;
-            if (!ShipWater((int)Math.Round(ship.X), (int)Math.Round(ship.Y)) || ++ship.Step > ShipDistance * ShipTicksPerCell)
-            {
-                return false;
-            }
-        }
-
-        Place(ship);
         return true;
     }
 }

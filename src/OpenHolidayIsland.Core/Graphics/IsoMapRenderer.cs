@@ -212,7 +212,7 @@ public sealed class IsoMapRenderer
 
             var frame = frames[figure.Frame];
             var (wx, wy) = CellToWorld(figure.Row, figure.Col);
-            var elevation = _session.RuntimeGrids[HeightGrid].GetValue(figure.Row, figure.Col);
+            var elevation = figure.Row is >= 1 and <= 249 && figure.Col is >= 1 and <= 249 ? _session.RuntimeGrids[HeightGrid].GetValue(figure.Row, figure.Col) : 0; // ships and planes start at the corners
             int ox = figure.OffsetX - (figure.Centered ? frame.Width / 2 : 0), oy = figure.OffsetY - (figure.Centered ? frame.Height / 2 : 0);
             int x = wx - 32 + ox, y = wy - 25 - (elevation * HeightStep) + oy - figure.Altitude;
             if (x + frame.Width < viewX || x > viewX + viewWidth || y + frame.Height < viewY || y > viewY + viewHeight)

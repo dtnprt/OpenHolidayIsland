@@ -385,7 +385,7 @@ public sealed class GameplayTests
     }
 
     [Fact]
-    public void Planes_come_down_towards_an_airport_with_a_shadow_and_are_gone_after_landing()
+    public void Planes_come_from_a_corner_land_wait_take_off_and_leave_with_a_shadow()
     {
         foreach (var scenario in new[] { "KOENIG", "LUXUS", "URLAUBER", "SURFER", "GELD" })
         {
@@ -400,29 +400,37 @@ public sealed class GameplayTests
                 continue;
             }
 
+            airport.Utilisation = 100;
             state.FigureFocus = (airport.Row, airport.Col);
-            var flights = 0;
+            var phases = new HashSet<int>();
+            Figure? first = null;
             var highest = 0;
-            var wasFlying = false;
-            for (var i = 0; i < 20000; i++)
+            var gone = false;
+            for (var i = 0; i < 100000 && !gone; i++)
             {
                 state.AnimateFigures();
-                var plane = state.Figures.FirstOrDefault(f => f.Kind is >= FigureKind.PlaneA and <= FigureKind.PlaneC);
-                if (plane is not null)
+                first ??= state.Figures.FirstOrDefault(f => f.Kind is >= FigureKind.PlaneA and <= FigureKind.PlaneC);
+                if (first is null)
                 {
-                    highest = Math.Max(highest, plane.Altitude);
-                    Assert.Contains(state.Figures, f => f.Kind == plane.Kind + 3 && f.Altitude == 0);
-                    wasFlying = true;
+                    continue;
                 }
-                else if (wasFlying)
+
+                if (!state.Figures.Contains(first))
                 {
-                    flights++;
-                    wasFlying = false;
-                    Assert.DoesNotContain(state.Figures, f => f.Kind is >= FigureKind.ShadowA and <= FigureKind.ShadowA + 2);
+                    gone = true;
+                    Assert.DoesNotContain(first.Partner, state.Figures);
+                    break;
                 }
+
+                phases.Add(first.Direction);
+                highest = Math.Max(highest, first.Altitude);
+                Assert.Contains(first.Partner, state.Figures);
+                Assert.Equal(0, first.Partner!.Altitude);
             }
 
-            Assert.True(flights > 0 && highest > 100, $"{scenario}: flights {flights}, highest {highest}");
+            Assert.True(gone && highest > 100, $"{scenario}: gone {gone}, highest {highest}, phases {string.Join(',', phases)}");
+            Assert.Contains(phases, p => p is 0x1b or 0x23); // waited on the ground
+            Assert.Contains(0x1e, phases); // left for a corner
             return;
         }
 
@@ -430,7 +438,7 @@ public sealed class GameplayTests
     }
 
     [Fact]
-    public void Ships_sail_to_a_harbour_wait_and_leave()
+    public void Ships_come_from_a_corner_wait_in_the_harbour_and_sail_back()
     {
         foreach (var scenario in new[] { "KOENIG", "LUXUS", "URLAUBER", "SURFER", "GELD", "OEKO" })
         {
@@ -445,18 +453,21 @@ public sealed class GameplayTests
                 continue;
             }
 
+            harbor.Utilisation = 100;
             state.FigureFocus = (harbor.Row, harbor.Col);
-            var seen = false;
-            var gone = false;
-            for (var i = 0; i < 40000 && !gone; i++)
+            var waited = false;
+            var corner = false;
+            for (var i = 0; i < 100000 && !waited; i++)
             {
                 state.AnimateFigures();
-                var ship = state.Figures.Any(f => f.Kind is >= FigureKind.Ship1 and <= FigureKind.Ship3);
-                gone = seen && !ship;
-                seen |= ship;
+                foreach (var ship in state.Figures.Where(f => f.Kind is >= FigureKind.Ship1 and <= FigureKind.Ship3))
+                {
+                    corner |= ship.HomeRow is 0 or 250 && ship.HomeCol is 0 or 250;
+                    waited |= ship.Wait > 0 && Math.Abs(ship.Row - harbor.Row) <= 3 && Math.Abs(ship.Col - harbor.Col) <= 3;
+                }
             }
 
-            Assert.True(gone, $"{scenario}: ship seen {seen}");
+            Assert.True(corner && waited, $"{scenario}: from a corner {corner}, waited at the harbour {waited}");
             return;
         }
 

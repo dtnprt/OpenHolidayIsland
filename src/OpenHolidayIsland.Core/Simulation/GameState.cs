@@ -498,6 +498,7 @@ public sealed partial class GameState
 
     private void RemoveBuilding(BuildingInfo info, int row, int col)
     {
+        AddRubble(info, row, col);
         for (var dr = 0; dr < info.Rows; dr++)
         {
             for (var dc = 0; dc < info.Cols; dc++)

@@ -11,6 +11,11 @@ public static class FigureKind
     public const int PlaneB = 8;
     public const int PlaneC = 9;
     public const int ShadowA = 10;
+    public const int Explosion = 0x19;
+    public const int Rubble = 0x25;
+    public const int Worker = 0x26;
+    public const int Helicopter = 0x2e;
+    public const int HelicopterShadow = 0x2f;
     public const int Ship1 = 0x22;
     public const int Ship2 = 0x23;
     public const int Ship3 = 0x24;
@@ -67,6 +72,27 @@ public sealed class Figure
     public int GoalRow { get; set; }
 
     public int GoalCol { get; set; }
+
+    /// <summary>Home cell (planes: the end of the runway; ships: the map corner they came from).</summary>
+    public int HomeRow { get; set; }
+
+    public int HomeCol { get; set; }
+
+    /// <summary>Flight level of planes and the helicopter (field +0x26 of the original record).</summary>
+    public int Level { get; set; }
+
+    /// <summary>Ticks to wait (helicopter on the pad, ship in the harbour).</summary>
+    public int Wait { get; set; }
+
+    /// <summary>Helicopter: legs of its polygon still to fly, cells flown on this leg, cells per leg.</summary>
+    public int Legs { get; set; }
+
+    public int LegCells { get; set; }
+
+    public int LegLength { get; set; }
+
+    /// <summary>The shadow that runs with a plane or helicopter.</summary>
+    public Figure? Partner { get; set; }
 
     /// <summary>Owner of the cause (sabotage, event): lets the cause remove its figures again.</summary>
     public int Tag { get; init; }
