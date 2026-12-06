@@ -1,0 +1,8 @@
+<Project>
+  <PropertyGroup>
+    <!-- Eine Stelle für die Versionsnummer; publish.sh/.ps1 und der Fenstertitel lesen sie von hier. -->
+    <Version>0.1.0</Version>
+    <Authors>datenpirat</Authors>
+    <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
+  </PropertyGroup>
+</Project>

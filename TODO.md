@@ -31,18 +31,19 @@ Stand 2026-12-03. Test-Spielstände für den Ablauf: `dotnet run --project src/O
 - [x] Straßenanschluss nach Original (`1030:1706`)
 - [x] Anfangswerte (Zustand, Preise, Sterne, Werbung, Ruf) aus der `.HIS` lesen
 - [x] Szenario 1, 4, 6: zwölf Gebäudetypen aus dem Baumenü streichen (`1000:21A0`)
-- [ ] Objektpool an der richtigen Stelle lesen; originale Spielstände laden (Listen und Konten sind bekannt)
+- [ ] Originale Spielstände laden: Dateiaufbau und Blockfolge stehen in `ANALYSE.md` (Abschnitt „Aufbau der Spielstanddatei“); es fehlt ein echter, im Original gespeicherter Spielstand als Vergleich (alle mitgelieferten Dateien sind Startzustände), danach Datum, Gäste, Aufträge und Gegner übernehmen
 - [x] Computergegner (Bauen, `COMPBAU.DAT`, Straßen, Geld, Pleite), damit „Monopolus“ gewinnbar wird
 - [x] Computergegner: Verkaufsangebote
 - [ ] Computergegner: Land ebnen, Brücken; Zugtakt mit dem Original vergleichen
 - [x] Untergrund je Gebäude (`HAUSDATA` Feld 7: Sand/Gras) auch für den Spieler prüfen
 - [x] Auktionen mit Mitbietern, Sabotage, Wirkung von Wettbewerben und Katastrophen
 - [ ] Test des Ablaufs von Hand mit den Test-Spielständen
-- [ ] Auktionator und Hammer animieren (`AUKTANIM`, `AUKTHAND`), Originaltexte und -klänge der Aufrufe
+- [ ] Auktionator: Mund, Augen, Brauen, Hammer und Hand laufen (kopflos geprüft, `auction=GRUPPE` im UI-Werkzeug); offen: Sprachaufrufe (Klang `0x1A`..`0x1C`), Hände der Bieter (`AUKTHAND`), Animation der modernen Oberfläche
 - [ ] Ölteppich, Hai und Flugzeuge als Figuren; Option „Auktion wartet“
 - [x] Erweiterungsszenarien: Ziele, `EREIGN7-12`, Baumenü aus der `.HIS`, Startdialoge, Abspannfilme, Löschen
 - [ ] Erweiterungsszenarien von Hand durchspielen (Ziele sind nur kurz kopflos geprüft)
-- [ ] Brücken, Kartendrehung, Figuren und Animationen
+- [ ] Brücken: Das Original plant Straßen mit einem Wegsucher (`1080:3216`) und legt Brücken dabei selbst an, Notizen in `ANALYSE.md` („Brücken“); nachbauen und Straßenwerkzeug umstellen
+- [ ] Kartendrehung, Figuren und Animationen
 - [ ] Fundament-Sprites an Hängen
 - [ ] Originaler Inselgenerator mit Flüssen für das Standardspiel
 

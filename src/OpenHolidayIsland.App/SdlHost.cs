@@ -135,7 +135,7 @@ internal sealed unsafe class SdlHost : IDisposable
         SDL_Window* window;
         SDL_Renderer* renderer;
         if (!SDL_CreateWindowAndRenderer(
-                AppPaths.ApplicationName,
+                $"{AppPaths.ApplicationName} {AppPaths.Version}",
                 width,
                 height,
                 flags,

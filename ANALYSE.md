@@ -896,3 +896,37 @@ umgesetzt; CD-Audio und `endeloop.mid` fehlen (`gewonn.mid`/`pleite.mid` und Hig
   DM. Im letzten Jahr kamen … Urlauber. In der Endabrechnung haben Sie … Punkte erreicht. Ihr Spiel wird in der High-Score
   Tabelle eingetragen!“ (`SCHLUSS.TXT`) mit „Weiterspielen“ und „High-Score“. Die Anordnung der Texte ist nicht belegt
   (keine Referenzaufnahme), die Spaltenbreiten der Tafel (128 Bildpunkte) stammen aus `1040:1D49`.
+
+## Aufbau der Spielstanddatei (Ladereihenfolge, 2026-12-06)
+
+`FUN_1048_2a19` (Laden) ruft 26 Routinen nacheinander auf; jede liest ihre Blöcke mit `1108:0CB7(Größe, Ziel)` in
+Datensegmentadressen (`DS:xxxx`), das Speichern (`1048:2BAE`) spiegelt sie. Gelesen wird als flache Folge, deshalb lässt sich
+die Datei aus dem Decompilat Block für Block abzählen (Versionspräfix 6 Bytes `05 "1.000"` + 1 Byte). Bis zu den Listen stimmt die
+Summe: `0x9FAD5` ist der Anfang der Inselliste.
+
+| Datei ab | Inhalt (Routine) |
+|---|---|
+| `0x06` | Kopf: Zahl- und Schalterwerte (`1000:0C6A`), u. a. bei `0x07` ein Wort (`DS:009E`: 0x0D GELD, 0x1C Tutorial, 0x07 LAST), `0x09/0x0D/0x11` je dwords (`DS:6330/6334/6338`, 0x1F/0x13/0x32), Bauschalter `0x15..0x25`, Besitzernummern `0x26..0x2D`, Schwierigkeitswerte `0x31..0x45` |
+| `0x46` | zwei Tabellen 0x800 und 0x900 Bytes, ein Byte, dann die neun Raster zu je 251×251 Bytes |
+| `0x9ED3A` | `DS:552C..5534` (Wort, Byte, 2×Wort, Wort), danach 0xA7C Bytes (`DS:5536`) und 0x29F Bytes (`DS:6090`) |
+| `0x9FAD5` | Listen: Inseln, Häuser, übrige Gebäude, Baustellen (`1068:32B5`), mit Schleifen |
+| dahinter | Parameter 824 Bytes (`1010:0D4C`), Gewichte 0x180 (`1008:539F`), Blöcke 0xFA28, 0x1D60, 0x194, 0xBA0 (`1088:8A07`), 0x780, 0x100 ×6 und 0x215 (`10A8:32EC`), Tabellen 0x140/0x1B0/0x140/0x1B0/0x318/0x240 (`1050:313A`), 0x854, 0x3C28 (`1070:3BF8`), 0x1CD8 (`1048:25EA`), 0x19B Wirtschaft (`1078:34AD`) und 0x15E (`10A0:23C9`); Schleifenlängen noch nicht aufgelöst |
+
+**Folgerung:** Alle mitgelieferten Dateien (`.HIS`, `.MAP`, auch `installdir/MAPS/LAST.MAP`) sind Startzustände am 1. Januar 1996,
+keine laufenden Spiele; `LAST.MAP` ist die zuletzt erzeugte Zufallsinsel. Für Datum, Gäste, laufende Aufträge und Gegnerzustand
+fehlt deshalb eine Vergleichsdatei. Das Laden eines echten Spielstands lässt sich erst überprüfen, wenn einer vorliegt (im Original
+über „Speichern“ erzeugt). Der Leser für Listen und Konten (`LegacyScenarioState`) trägt schon für alle Startdateien.
+
+## Brücken (2026-12-06, Vorarbeit)
+
+- Gebäudetyp 11 = Brücke (über Flüsse), 52 = Meeresbrücke (`HAUSNAME`). In den mitgelieferten Karten kommt nur Typ 52 vor
+  (`KOENIG.HIS`: Zeile 20, Spalten 93..96, und Spalte 186, Zeilen 98..102); jedes Feld trägt einen eigenen Bodenwert 95..104
+  (Rampen und Mittelstücke, `STRASPOS` Zeilen 45..54). Der Renderer zeichnet sie bereits richtig.
+- Die Brücken werden im Original nicht aus dem Baumenü gesetzt: das Straßenwerkzeug plant einen Weg zwischen Start und Ziel
+  und legt Brücken selbst an. Einstieg `1078:2396` (Spieler: Länge begrenzt, Kosten werden gebucht), Planung `1080:3216`
+  (1566 Zeilen im Decompilat, mit Hilfsroutinen). Fehler 14 (zu lang), 15 „Brücke im Weg“, 31 „Brückenbau hier nicht
+  möglich“ (Ziel ist Fluss 0x37..0x5E ohne passenden Schalter). Für die vier Drehungen gibt es Umrechnungstabellen
+  (`1050:0997`, Typ 11 und 0x34).
+- Offen: Planungsroutine nachbauen (Weglänge, Kosten, Rampenwahl, Höhenregeln), danach Straßenwerkzeug der Oberfläche
+  (heute Zelle für Zelle) und die Computergegner umstellen.
+

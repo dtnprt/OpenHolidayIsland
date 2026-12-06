@@ -120,9 +120,25 @@ Die Schrift der neuen Oberfläche ist ein vorgerenderter Atlas aus Source Sans 3
 dotnet test OpenHolidayIsland.Linux.slnf     # unter Windows auch: dotnet test OpenHolidayIsland.sln
 ```
 
-Stand und offene Punkte: `CLAUDE.md`; Format- und Verhaltensbefunde: `ANALYSE.md`.
+Offene Punkte: `TODO.md`; Format- und Verhaltensbefunde: `ANALYSE.md`.
 
 Die Monatsabrechnung (Gäste, Inselqualität, Ruf, Preise, Kosten) und die Szenarioziele sind aus dem
 Originalcode rekonstruiert. Auch die Computergegner folgen dem Originalcode. Nicht alles ist Original oder vorhanden:
-Sabotage, Auktionen mit Mitbietern, Gebäudeanimationen, Brücken und Kartendrehung fehlen. Der Vorspann lässt sich mit einem Klick überspringen
+Brücken, Kartendrehung, einige Figuren (Hai, Ölteppich, Flugzeuge) und das Laden originaler Spielstände fehlen noch;
+Sabotage, Auktionen mit Mitbietern, Ereignisse, Highscore und Spielende sind dabei. Der Vorspann lässt sich mit einem Klick überspringen
 oder mit `--nointro` abschalten.
+
+## Lizenz und Hinweise
+
+OpenHolidayIsland steht unter der **GNU General Public License, Version 3 oder später** (siehe `LICENSE`). Das gilt auch
+für die Logos in `docs/logo`.
+
+- Holiday Island ist ein Spiel von 1996. Dieses Projekt ist unabhängig und hat keine Verbindung zu den Herstellern.
+  Spieldaten, Grafiken, Töne und Filme des Originals gehören nicht zum Projekt und werden nicht mitgeliefert; man braucht
+  eine eigene Kopie des Spiels.
+- Die Schrift der modernen Oberfläche (Source Sans, SIL Open Font License) liegt mit ihrer Lizenz unter
+  `src/OpenHolidayIsland.Core/Ui/Modern/FONT-LICENSE.md`. SDL3 steht unter der zlib-Lizenz und kommt über das NuGet-Paket
+  `ppy.SDL3-CS` (MIT).
+- Beiträge sind willkommen; mit einem Beitrag stimmst du zu, dass er unter derselben Lizenz steht. Code aus Projekten mit
+  anderer, nicht GPL-kompatibler Lizenz bitte nicht übernehmen (Dateiformate und Formeln als Fakten dagegen schon).
+

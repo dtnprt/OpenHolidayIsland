@@ -179,6 +179,9 @@ internal static class UiScript
                 case "endgame": // endgame=won|lost: the final account as at the end of the game
                     ui.ShowEndOfGame(value == "won");
                     break;
+                case "auction": // auction=GROUP: the auction of a wonder (1 Easter Island, 13 Eiffel Tower, ...)
+                    ui.ShowDebugAuction(n[0]);
+                    break;
                 case "intro":
                     ui.PlayIntro();
                     break;

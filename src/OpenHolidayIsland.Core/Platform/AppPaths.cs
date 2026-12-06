@@ -6,6 +6,12 @@ public static class AppPaths
     public const string ApplicationName = "OpenHolidayIsland";
 
     /// <summary>The name before the rename; the data folder of that time is imported once.</summary>
+    /// <summary>The version of the program (from <c>Directory.Build.props</c>), without the build suffix.</summary>
+    public static string Version { get; } =
+        (typeof(AppPaths).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion ?? "0")
+        .Split('+')[0];
+
     public const string FormerApplicationName = "OpenHoliday";
     public const string DataVariable = "OPENHOLIDAYISLAND_DATA";
 

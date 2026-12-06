@@ -92,4 +92,13 @@ public sealed partial class GameUi
         _endMusic = won ? "GEWONN.MID" : "PLEITE.MID";
         Open(() => new FinalWindow(this)).Show(state.Goal.Title, GoalMessage(state.Goal, won), end);
     }
+
+    /// <summary>Opens the auction of a wonder at once (for the headless checks of the tools).</summary>
+    public void ShowDebugAuction(int group)
+    {
+        if (State is { } state && state.DebugOpenAuction(group) && state.PendingAuction is { } auction)
+        {
+            Open(() => new AuctionWindow(this)).Show(auction);
+        }
+    }
 }

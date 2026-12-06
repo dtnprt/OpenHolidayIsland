@@ -3,16 +3,17 @@
 #
 #   ./publish.sh [linux-x64|win-x64|linux-arm64|osx-arm64 ...]      Vorgabe: linux-x64
 #
-# Ergebnis: dist/OpenHolidayIsland-<ziel>/ und dist/OpenHolidayIsland-<ziel>.tar.gz
+# Ergebnis: dist/OpenHolidayIsland-<version>-<ziel>/ und dist/OpenHolidayIsland-<version>-<ziel>.tar.gz
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
+version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
 
 [ $# -gt 0 ] || set -- linux-x64
 for rid in "$@"; do
-    out="dist/OpenHolidayIsland-$rid"
+    out="dist/OpenHolidayIsland-$version-$rid"
     rm -rf "$out" "$out.tar.gz"
     dotnet publish src/OpenHolidayIsland.App -c Release -r "$rid" --self-contained -p:DebugType=none -o "$out" -nologo
     cp README.md "$out/"
-    tar -czf "$out.tar.gz" -C dist "OpenHolidayIsland-$rid"
+    tar -czf "$out.tar.gz" -C dist "OpenHolidayIsland-$version-$rid"
     echo "Paket: $out.tar.gz"
 done
