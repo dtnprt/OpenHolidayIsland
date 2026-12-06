@@ -134,6 +134,9 @@ public sealed partial class MainWindow
             figures.Add(("Monat", (change > 0 ? "+" : string.Empty) + GameUi.Number(change), change < 0 ? Theme.Bad : Theme.Good, () => ShowFinance(FinancePage.Balance)));
         }
 
+        // Before guests, reputation and goal: on a small screen the figures at the end are left out.
+        var problems = CurrentProblems.Count;
+        figures.Add(("Probleme", GameUi.Number(problems), problems > 0 ? Theme.Warn : Theme.Good, () => Ui.Toggle(() => new ProblemsWindow(Ui))));
         figures.Add(("Urlauber", GameUi.Number(_state.Guests), Theme.Text, () => ShowFinance(FinancePage.GuestGraph)));
         figures.Add(("Ruf", GameUi.Number(_state.Reputation), Theme.Level(_state.Reputation), () => ShowFinance(FinancePage.ReputationGraph)));
         if (_state.Goal.Kind != GoalKind.None || _state.Goal.Scenario is not null)
@@ -142,8 +145,6 @@ public sealed partial class MainWindow
             figures.Add(("Ziel", $"{percent} %", percent >= 100 ? Theme.Good : Theme.Text, () => Ui.Open(() => new MessageWindow(Ui)).Show(_state.Goal.Title, _state.Goal.Description)));
         }
 
-        var problems = CurrentProblems.Count;
-        figures.Add(("Probleme", GameUi.Number(problems), problems > 0 ? Theme.Warn : Theme.Good, () => Ui.Toggle(() => new ProblemsWindow(Ui))));
         if (_state.Constructions.Count > 0)
         {
             figures.Add(("Baustellen", GameUi.Number(_state.Constructions.Count), Theme.Warn, null));

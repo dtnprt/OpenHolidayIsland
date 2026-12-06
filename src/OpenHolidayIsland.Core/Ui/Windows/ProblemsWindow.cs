@@ -9,7 +9,7 @@ namespace OpenHolidayIsland.Core.Ui.Windows;
 /// </summary>
 public sealed class ProblemsWindow : UiWindow
 {
-    private const int Rows = 8;
+    private const int MaxRows = 8;
     private const int RowHeight = 36;
     private const int ListTop = 44;
 
@@ -23,6 +23,9 @@ public sealed class ProblemsWindow : UiWindow
     public override int Width => 460;
 
     public override int Height => ListTop + (Rows * RowHeight) + 34;
+
+    // As many rows as fit between the dock and the figures, at least three.
+    private int Rows => Math.Clamp((MainWindow.FreeArea(Ui).Height - ListTop - 34 - 16) / RowHeight, 3, MaxRows);
 
     public override void Wheel(int x, int y, int delta) => _first = Math.Max(0, _first - delta);
 
@@ -41,20 +44,31 @@ public sealed class ProblemsWindow : UiWindow
         ArgumentNullException.ThrowIfNull(ui);
         ArgumentNullException.ThrowIfNull(problem);
         var name = problem.Building?.Name ?? string.Empty;
+        var (offer, plural) = OfferName(ui, problem.Category);
         return problem.Kind switch
         {
             ProblemKind.Transport => (
                 problem.Have == 0 ? "Kein Flughafen und kein Hafen" : "Zu wenig Flug- und Schiffsplätze",
-                $"{GameUi.Number(problem.Need)} Betten, {GameUi.Number(problem.Have)} Plätze für die Anreise"),
+                $"{GameUi.Number(problem.Need)} Gäste wollen kommen, {GameUi.Number(problem.Have)} Plätze: {problem.Penalty} % bleiben weg"),
             ProblemKind.Supply => (
-                $"{ui.State?.Rules.Get(problem.SupplyType)?.Name ?? "Versorgung"} {(problem.Have == 0 ? "fehlt" : "reicht nicht")}",
-                $"{GameUi.Number(problem.Need)} Betten, versorgt werden {GameUi.Number(problem.Have)}"),
-            ProblemKind.NoRoad => ($"{name}: keine Straße", "Ohne Straße in der Nähe sinken Sterne und Gäste"),
+                $"{offer} {(problem.Have, plural) switch { (0, true) => "fehlen", (0, false) => "fehlt", (_, true) => "reichen nicht", _ => "reicht nicht" }}",
+                $"Kapazität {GameUi.Number(problem.Have)}, gut wären {GameUi.Number(problem.Need)}: Inselqualität −{problem.Penalty} %"),
+            ProblemKind.NoRoad => (
+                problem.Have == 0 ? $"{name}: keine Straße" : $"{name}: Straße zu weit weg",
+                $"Anschluss {problem.Have} %: −{problem.Penalty} % Sterne"),
+            ProblemKind.PoorCondition => ($"{name}: verfallen", $"Zustand {problem.Have} %: −{problem.Penalty} % Sterne, Renovieren hilft"),
             ProblemKind.Loss => ($"{name}: Verlust", $"{ui.Money(problem.Have)} im letzten Monat"),
-            ProblemKind.FewGuests => ($"{name}: kaum Gäste", $"Auslastung {problem.Have} %"),
-            _ => ($"{name}: verfallen", $"Zustand {problem.Have} %, Renovieren hilft"),
+            _ => ($"{name}: kaum Gäste", $"Auslastung {problem.Have} %"),
         };
     }
+
+    private static (string Name, bool Plural) OfferName(GameUi ui, int category) => category switch
+    {
+        3 => ("Sportanlagen", true),
+        4 => ("Attraktionen", true),
+        5 => ("Naturangebote", true),
+        _ => (ui.State?.Rules.Get(GameState.UtilityType(category))?.Name ?? "Versorgung", false),
+    };
 
     protected override void OnPaint(UiCanvas canvas)
     {
@@ -71,7 +85,7 @@ public sealed class ProblemsWindow : UiWindow
             var problem = problems[_first + i];
             var row = new UiRect(10, ListTop + (i * RowHeight), Width - 20, RowHeight - 2);
             ModernButton(canvas, row, string.Empty, () => Show(problem), flat: true, help: "Hinspringen");
-            var serious = problem.Kind is ProblemKind.Transport or ProblemKind.Supply or ProblemKind.NoRoad;
+            var serious = problem.Kind is ProblemKind.Transport or ProblemKind.Loss || problem.Penalty >= 20;
             canvas.Round(new UiRect(row.X + 6, row.Y + 8, 3, row.Height - 16), 1, serious ? Theme.Bad : Theme.Warn);
             var (title, detail) = Describe(Ui, problem);
             Type.Draw(canvas, Type.Fit(title, row.Width - 30), row.X + 17, row.Y + 2, Theme.Text);
@@ -96,6 +110,15 @@ public sealed class ProblemsWindow : UiWindow
         if (Ui.Main is not { } main)
         {
             return;
+        }
+
+        // Out of the way first: the place comes to the middle of the screen, where the list usually is.
+        var free = MainWindow.FreeArea(Ui);
+        var (cx, cy) = (free.X + (free.Width / 2), free.Y + (free.Height / 2));
+        if (cx >= X - 40 && cx < X + Width + 40 && cy >= Y - 40 && cy < Y + Height + 40)
+        {
+            X = Math.Max(free.X + 8, free.Right - Width - 8);
+            Y = free.Y + 8;
         }
 
         main.CenterOn(problem.Row, problem.Col);

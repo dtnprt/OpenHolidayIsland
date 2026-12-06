@@ -435,25 +435,37 @@ public sealed class GameStateTests : IDisposable
     }
 
     [Fact]
-    public void The_problem_list_names_missing_roads_transport_utilities_and_run_down_buildings()
+    public void The_problem_list_measures_what_transport_offers_roads_and_wear_cost()
     {
         _state.Build(52, 50, 50);
         var house = _state.BuildingAt(50, 50)!;
         Assert.True(house.Info.IsLodging);
 
         var problems = _state.Problems();
-        Assert.Contains(problems, p => p.Kind == ProblemKind.NoRoad && p.Building == house);
-        var transport = Assert.Single(problems, p => p.Kind == ProblemKind.Transport);
-        Assert.Equal((0, house.Info.Capacity), (transport.Have, transport.Need));
-        Assert.Equal([28, 32, 33], problems.Where(p => p.Kind == ProblemKind.Supply).Select(p => p.SupplyType).Order());
-        Assert.Equal(ProblemKind.Transport, problems[0].Kind); // islands first
+        var transport = problems[0]; // islands first
+        Assert.Equal(ProblemKind.Transport, transport.Kind);
+        Assert.Equal((0, house.Info.Capacity, 100), (transport.Have, transport.Need, transport.Penalty)); // before a settlement: the beds
+        var offers = problems.Where(p => p.Kind == ProblemKind.Supply).ToDictionary(p => p.Category);
+        Assert.Equal([3, 4, 5, 7, 8, 9], offers.Keys.Order());
+        Assert.Equal(25, offers[7].Penalty); // power: A/B = 1/4 of the island quality
+        Assert.Equal(2 * house.Info.Capacity, offers[7].Need); // neutral at twice the beds
+        Assert.Equal(20, offers[3].Penalty); // sport: A/B = 1/5
+        Assert.Equal(house.Info.Capacity, offers[3].Need);
+        var road = Assert.Single(problems, p => p.Kind == ProblemKind.NoRoad);
+        Assert.Equal((0, 50), (road.Have, road.Penalty)); // no road halves the stars
 
-        Assert.Equal(BuildResult.Ok, _state.BuildRoad(50, 50 + house.Info.Cols));
-        house.Wear = 10;
-        problems = _state.Problems();
-        Assert.DoesNotContain(problems, p => p.Kind == ProblemKind.NoRoad);
-        Assert.Contains(problems, p => p.Kind == ProblemKind.PoorCondition && p.Have == house.Condition);
-        Assert.DoesNotContain(problems, p => p.Kind is ProblemKind.FewGuests or ProblemKind.Loss); // not settled yet
+        Assert.Equal(BuildResult.Ok, _state.BuildRoad(50, 50 + house.Info.Cols + 2)); // third ring: connection 55
+        Assert.Equal(20, Assert.Single(_state.Problems(), p => p.Kind == ProblemKind.NoRoad).Penalty);
+        Assert.Equal(BuildResult.Ok, _state.BuildRoad(50, 50 + house.Info.Cols + 1)); // second ring: 80, a small loss
+        Assert.DoesNotContain(_state.Problems(), p => p.Kind == ProblemKind.NoRoad);
+
+        house.Wear = PlacedBuilding.MaxWear * 9 / 10;
+        Assert.DoesNotContain(_state.Problems(), p => p.Kind == ProblemKind.PoorCondition);
+        house.Wear = PlacedBuilding.MaxWear / 2;
+        var wear = Assert.Single(_state.Problems(), p => p.Kind == ProblemKind.PoorCondition);
+        Assert.Equal(house.Condition, wear.Have);
+        Assert.InRange(wear.Penalty, 20, 30);
+        Assert.DoesNotContain(_state.Problems(), p => p.Kind is ProblemKind.FewGuests or ProblemKind.Loss); // not settled yet
     }
 
     [Fact]

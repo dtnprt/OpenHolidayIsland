@@ -150,12 +150,6 @@ public sealed partial class MainWindow
             return;
         }
 
-        var bar = new UiRect(panel.X + 70, panel.Y + 50, panel.Width - 140, 10);
-        for (var x = 0; x < bar.Width; x++)
-        {
-            canvas.Round(new UiRect(bar.X + x, bar.Y, 1, bar.Height), 0, LayerColor(x * 100 / Math.Max(1, bar.Width - 1)));
-        }
-
         var (low, high) = Layer switch
         {
             MapLayer.Utilisation => ("leer", "voll"),
@@ -163,7 +157,15 @@ public sealed partial class MainWindow
             MapLayer.Connection => ("keine Straße", "an der Straße"),
             _ => ("schlecht", "gut"),
         };
-        Type.Draw(canvas, low, bar.X - 6, bar.Y - 4, Theme.Muted, FontFace.Small, TextAlign.Right);
-        Type.Draw(canvas, high, bar.Right + 6, bar.Y - 4, Theme.Muted, FontFace.Small);
+        var left = Type.Measure(low, FontFace.Small) + 20;
+        var right = Type.Measure(high, FontFace.Small) + 20;
+        var bar = new UiRect(panel.X + left, panel.Y + 50, panel.Width - left - right, 10);
+        for (var x = 0; x < bar.Width; x++)
+        {
+            canvas.Round(new UiRect(bar.X + x, bar.Y, 1, bar.Height), 0, LayerColor(x * 100 / Math.Max(1, bar.Width - 1)));
+        }
+
+        Type.Draw(canvas, low, bar.X - 8, bar.Y - 4, Theme.Muted, FontFace.Small, TextAlign.Right);
+        Type.Draw(canvas, high, bar.Right + 8, bar.Y - 4, Theme.Muted, FontFace.Small);
     }
 }
