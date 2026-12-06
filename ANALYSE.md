@@ -930,3 +930,10 @@ fehlt deshalb eine Vergleichsdatei. Das Laden eines echten Spielstands lässt si
 - Offen: Planungsroutine nachbauen (Weglänge, Kosten, Rampenwahl, Höhenregeln), danach Straßenwerkzeug der Oberfläche
   (heute Zelle für Zelle) und die Computergegner umstellen.
 
+**Gegenprobe (2026-12-06):** Das Layout des Source Ports von BockwurstWilly (`HolidayIsland-SourcePort`, `src/save/layout_gen.inc`,
+aus derselben Ladeprozedur erzeugt) stimmt mit der hier abgezählten Blockfolge überein: die ersten 111 Blöcke sind gleich
+(Kopf, Tabellen, neun Raster), und alle großen Blöcke dahinter (0x16C, 0x180, 0xFA28, 0x1D60, 0x194, 0xBA0, 0x780, 0x215,
+0x140/0x1B0/0x140/0x1B0/0x318/0x240, 0x854, 0x3C28, 0x1CD8, 0x19B, 0x15E) kommen mit denselben Größen vor. Unterschied: die
+Listen (Inseln 0x364, hier zweimal) und sechs Blöcke zu 0x100 behandelt dieses Projekt in eigenen Schleifen außerhalb der
+Tabelle. Es wurde nur dieses Datenlayout verglichen, kein Code übernommen (andere Lizenz).
+
