@@ -501,6 +501,7 @@ public sealed partial class GameUi
         _notices.Clear();
         state.NewsPublished += Published;
         state.MapChanged += Invalidate;
+        state.FigureSound += PlaySound;
         state.Spent += (row, col, amount) => Main?.AddPopup(row, col, Money(amount));
         state.ConstructionFinished += building =>
         {

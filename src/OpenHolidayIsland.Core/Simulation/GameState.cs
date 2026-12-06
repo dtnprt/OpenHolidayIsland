@@ -153,6 +153,9 @@ public sealed partial class GameState
 
     public event Action? MapChanged;
 
+    /// <summary>A sound of a figure close to what the player sees (the original plays them only for visible figures).</summary>
+    public event Action<string>? FigureSound;
+
     /// <summary>Money spent at a map cell (row, col, amount); the original shows it as a floating label.</summary>
     public event Action<int, int, long>? Spent;
 

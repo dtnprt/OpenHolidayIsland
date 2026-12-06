@@ -61,7 +61,33 @@ public sealed partial class GameState
         [0x4c] = new(0, 10, -12, 10, s => s + 0x28d),
     };
 
+    private const int HearingReach = 14;
+
+    // sound at the start of a scene (seg18:0a81 ff., 1930, 1d0e ff.)
+    private static readonly Dictionary<int, string> StartSounds = new()
+    {
+        [0x1a] = "ELEKTRIZ",
+        [0x1b] = "KLAERKU",
+        [0x1c] = "ELEFANT",
+        [0x1d] = "LOEWE8B",
+        [0x3b] = "DISCO",
+        [0x47] = "PUTT",
+        [0x48] = "PUTT",
+        [0x49] = "PUTT",
+        [0x4a] = "PUTT",
+        [0x4b] = "PUTT",
+        [0x4c] = "PUTT",
+    };
+
     private int _activityPhase;
+
+    private void Hear(string sound, int row, int col)
+    {
+        if (Math.Abs(row - FigureFocus.Row) + Math.Abs(col - FigureFocus.Col) <= HearingReach)
+        {
+            FigureSound?.Invoke(sound);
+        }
+    }
 
     private void RunActivities()
     {
@@ -152,6 +178,11 @@ public sealed partial class GameState
             return;
         }
 
+        if (StartSounds.TryGetValue(kind, out var sound))
+        {
+            Hear(sound, r, c);
+        }
+
         _figures.Add(new Figure
         {
             Kind = kind,
@@ -172,6 +203,16 @@ public sealed partial class GameState
         }
 
         var step = figure.Age;
+        if (step == 9 && figure.Kind is >= 0x47 and <= 0x4c)
+        {
+            Hear("HOLE-IN", figure.Row, figure.Col); // the ball drops into the hole
+        }
+
+        if (step == 1 && figure.Kind == 0x1d)
+        {
+            Hear("LOEWE8B", figure.Row, figure.Col);
+        }
+
         figure.Frame = activity.Frame(figure.Kind == 0x04 ? step + figure.Row + figure.Col : step);
         if (figure.Kind == 0x1a && step == 7)
         {
