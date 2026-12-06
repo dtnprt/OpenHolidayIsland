@@ -59,6 +59,9 @@ public sealed class SaveData
 
     public List<ScheduledEvent> Schedule { get; set; } = [];
 
+    /// <summary>Bookings still due in the month the scenario started in (absent in older saves).</summary>
+    public FirstMonth? FirstMonth { get; set; }
+
     public List<int> Unlocked { get; set; } = [];
 
     /// <summary>Once-only buildings the player has built.</summary>
@@ -128,6 +131,7 @@ public sealed partial class GameState
             Advertising = AdvertisingLevel,
             Renovation = RenovationLevel,
             Insured = Insured,
+            FirstMonth = _firstMonth,
             Difficulty = Difficulty,
             MaxDebt = MaxDebt,
             Reputations = _reputation,
@@ -202,6 +206,7 @@ public sealed partial class GameState
             CurrentYear = new Ledger { Values = data.CurrentYear },
             LastYear = new Ledger { Values = data.LastYear },
         };
+        state._firstMonth = data.FirstMonth;
         state.SetAdvertising(data.Advertising);
         state.SetRenovation(data.Renovation);
         if (data.Opponents is { } opponents)

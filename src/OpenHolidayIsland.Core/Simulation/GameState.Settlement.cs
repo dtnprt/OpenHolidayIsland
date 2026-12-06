@@ -384,16 +384,22 @@ public sealed partial class GameState
     }
 
     /// <summary>Guests want to stay; ships and planes bring as many as they can carry (phases 0x0C..0x18).</summary>
-    private void Accommodate(Island island)
+    private void Accommodate(Island island, bool share = true)
     {
         foreach (var building in island.Lodging)
         {
             Appraise(building);
-            building.Demand = WantedGuests(building, island);
+            if (share)
+            {
+                building.Demand = WantedGuests(building, island);
+            }
         }
 
-        var wanted = island.Lodging.Sum(b => (long)b.Demand);
-        Share(island.Lodging, Math.Min(wanted, island.Facilities[TransportCategory]), wanted);
+        if (share) // otherwise the guests of the scenario file stay (it was saved after step 0x16)
+        {
+            var wanted = island.Lodging.Sum(b => (long)b.Demand);
+            Share(island.Lodging, Math.Min(wanted, island.Facilities[TransportCategory]), wanted);
+        }
 
         var byRentClass = new long[RentClasses];
         foreach (var building in island.Lodging)
@@ -480,22 +486,22 @@ public sealed partial class GameState
     private long _lodgingIncome, _lodgingCosts, _lodgingBeds, _lodgingGuestCount;
 
     /// <summary>The 7th: guests choose their lodgings, rent and upkeep of the lodgings are booked (phases 0x06..0x20).</summary>
-    private void SettleLodging()
+    private void SettleLodging(MonthSums saved = default)
     {
         var islands = SurveyIslands();
         foreach (var island in islands)
         {
             RateIsland(island);
-            Accommodate(island);
+            Accommodate(island, share: !saved.GuestsKnown);
         }
 
         _lodgingGuests = islands.Select(i => (i.Guests, i.GuestsByClass)).ToArray();
-        (_lodgingIncome, _lodgingCosts, _lodgingBeds, _lodgingGuestCount) = BookBuildings(lodging: true);
+        (_lodgingIncome, _lodgingCosts, _lodgingBeds, _lodgingGuestCount) = BookBuildings(lodging: true, saved: saved);
         Guests = (int)_lodgingGuestCount;
     }
 
     /// <summary>The 16th: customers of everything else, their results, wear, reputation, prices (phases 0x32..0x84).</summary>
-    private void SettleBuildings()
+    private void SettleBuildings(MonthSums saved = default)
     {
         var islands = SurveyIslands();
         var stored = _lodgingGuests is { } known && known.Length == islands.Count ? known : null;
@@ -519,7 +525,7 @@ public sealed partial class GameState
             (_lodgingIncome, _lodgingCosts, _lodgingBeds, _lodgingGuestCount) = BookBuildings(lodging: true, book: false);
         }
 
-        var (income, costs, _, _) = BookBuildings(lodging: false);
+        var (income, costs, _, _) = BookBuildings(lodging: false, saved: saved);
         income += _lodgingIncome;
         costs += _lodgingCosts;
         var beds = _lodgingBeds;
@@ -537,7 +543,7 @@ public sealed partial class GameState
     }
 
     /// <summary>Works out and books the result of the lodgings or of all other buildings of every owner.</summary>
-    private (long Income, long Costs, long Beds, long Guests) BookBuildings(bool lodging, bool book = true)
+    private (long Income, long Costs, long Beds, long Guests) BookBuildings(bool lodging, bool book = true, MonthSums saved = default)
     {
         long income = 0, costs = 0, beds = 0, guests = 0;
         foreach (var building in EnumerateBuildings().Where(b => b.Info.IsLodging == lodging))
@@ -553,27 +559,38 @@ public sealed partial class GameState
             {
                 if (book && OpponentOf(building.Owner) is { Bankrupt: false } opponent)
                 {
-                    Charge(opponent, building.LastIncome);
-                    Charge(opponent, -building.LastCost);
+                    Charge(opponent, saved.Income is null ? building.LastIncome : 0);
+                    Charge(opponent, saved.Upkeep is null ? -building.LastCost : 0);
                 }
 
                 continue;
             }
 
-            if (book)
+            var item = IncomeItem(info.Category);
+            if (book && saved.Income is null)
             {
-                var item = IncomeItem(info.Category);
                 Book(item, building.LastIncome);
+            }
+
+            if (book && saved.Upkeep is null)
+            {
                 Book(item + (LedgerItem.CostHouses - LedgerItem.IncomeHouses), -building.LastCost);
             }
 
-            income += building.LastIncome;
-            costs += building.LastCost;
+            income += saved.Income is null ? building.LastIncome : 0;
+            costs += saved.Upkeep is null ? building.LastCost : 0;
             if (info.IsLodging)
             {
                 beds += info.Capacity;
                 guests += building.Visitors;
             }
+        }
+
+        if (book)
+        {
+            var (inc, cost) = BookSavedSums(lodging, saved);
+            income += inc;
+            costs += cost;
         }
 
         return (income, costs, beds, guests);

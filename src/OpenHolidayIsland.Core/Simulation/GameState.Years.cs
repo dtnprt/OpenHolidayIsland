@@ -72,6 +72,7 @@ public sealed partial class GameState
 
         AdvertisingLevel = _advertising[PlayerOwner];
         Insured = state.Insured;
+        PlanFirstMonth(state.MonthStep, state.MonthStatistics);
         foreach (var record in state.Buildings)
         {
             if (BuildingAt(record.Row, record.Col) is not { } building || building.Type != record.Type
@@ -82,6 +83,11 @@ public sealed partial class GameState
 
             building.Wear = Math.Min(record.Condition, PlacedBuilding.MaxWear);
             building.Charge = record.Charge;
+            if (building.Info.IsLodging)
+            {
+                building.Visitors = Math.Min(record.Staying, Math.Max(0, building.Info.Capacity));
+            }
+
             Appraise(building);
             building.CurrentStars = record.Stars;
         }

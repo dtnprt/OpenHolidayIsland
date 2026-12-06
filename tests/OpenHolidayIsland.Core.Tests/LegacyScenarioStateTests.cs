@@ -8,9 +8,9 @@ public sealed class LegacyScenarioStateTests
     private const int AccountBlock = 0x19b;
 
     // No islands, one house of type 18 at (10, 20), one other building of type 51 at (30, 40).
-    private static byte[] File(byte typeInGrid = 18)
+    private static byte[] File(byte typeInGrid = 18, int padding = 0)
     {
-        var file = new byte[LegacyScenarioState.ListOffset + 8 + 0x2c + 0x1b + LegacyScenarioState.AccountsFromEnd];
+        var file = new byte[LegacyScenarioState.ListOffset + 8 + 0x2c + 0x1b + padding + LegacyScenarioState.AccountsFromEnd];
         var types = LegacyScenarioReader.RuntimeGridOffset + (2 * 251 * 251);
         file[types + (10 * 251) + 20] = typeInGrid;
         file[types + (30 * 251) + 40] = 51;
@@ -70,6 +70,24 @@ public sealed class LegacyScenarioStateTests
 
         Assert.True(state.Insured);
         Assert.Equal(107, state.StartDay); // 16 April 1996, as in the scenario "Luxus"
+    }
+
+    [Fact]
+    public void The_month_step_and_the_sums_of_the_month_follow_the_list_of_sites()
+    {
+        var file = File(padding: 2000);
+        var lodging = LegacyScenarioState.ListOffset + 2 + 2;
+        BinaryPrimitives.WriteInt16LittleEndian(file.AsSpan(lodging + 0x10), 12);
+        var step = LegacyScenarioState.ListOffset + 8 + 0x2c + 0x1b + 827; // behind the empty list of sites
+        BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(step), 0x1f);
+        BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(step + 0x68 + (5 * 0x20)), 165_100); // hotel upkeep, player
+
+        var state = LegacyScenarioState.TryRead(file)!;
+
+        Assert.Equal(0x1f, state.MonthStep);
+        Assert.Equal(165_100, state.MonthStatistics![5][0]);
+        Assert.Equal(12, state.Buildings[0].Staying);
+        Assert.Equal(0, state.Buildings[1].Staying);
     }
 
     [Fact]

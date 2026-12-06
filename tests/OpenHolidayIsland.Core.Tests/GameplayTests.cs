@@ -438,6 +438,37 @@ public sealed class GameplayTests
     }
 
     [Fact]
+    public void The_first_month_books_on_the_steps_of_the_scenario_file()
+    {
+        if (Start("OEKO") is not { } state)
+        {
+            return;
+        }
+
+        // Saved on 11 January at step 0x1F: lodging at once (0x20) with the saved sums, the rest on the 20th (0x4E).
+        // Start has run the 11th: the hotels' upkeep the file had gathered was booked, no rent.
+        Assert.Equal((0, 20), (state.StartMonth!.LodgingDay, state.StartMonth.BuildingsDay));
+        Assert.Equal(-1_651_000, state.CurrentYear[LedgerItem.CostHotels]);
+        Assert.Equal(0, state.CurrentYear[LedgerItem.IncomeHotels]);
+        Assert.Equal(0, state.Guests);
+
+        var money = state.Money;
+        while (state.Date.Day < 20)
+        {
+            state.AdvanceDay();
+        }
+
+        Assert.True(state.Money < money);
+        Assert.Equal(0, state.StartMonth.BuildingsDay);
+        while (state.Date.Month == 1)
+        {
+            state.AdvanceDay();
+        }
+
+        Assert.Null(state.StartMonth);
+    }
+
+    [Fact]
     public void Ships_come_from_a_corner_wait_in_the_harbour_and_sail_back()
     {
         foreach (var scenario in new[] { "KOENIG", "LUXUS", "URLAUBER", "SURFER", "GELD", "OEKO" })

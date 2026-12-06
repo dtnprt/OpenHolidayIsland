@@ -4,9 +4,10 @@ namespace OpenHolidayIsland.Core.Data;
 
 /// <summary>
 /// Record of a finished building: houses and hotels (0x2C bytes) and all other buildings (0x1B bytes).
-/// <paramref name="Charge"/> is the monthly rent per guest or the monthly turnover, in currency units.
+/// <paramref name="Charge"/> is the monthly rent per guest or the monthly turnover, in currency units;
+/// <paramref name="Staying"/> the guests of a lodging this month (0 for all other buildings).
 /// </summary>
-public sealed record LegacyBuildingState(int Type, int Stars, int Connection, int Row, int Col, int Condition, long Charge);
+public sealed record LegacyBuildingState(int Type, int Stars, int Connection, int Row, int Col, int Condition, long Charge, int Staying = 0);
 
 /// <summary>One of the eight owners; 1 is the player.</summary>
 public sealed record LegacyOwnerState(int Advertising, int Reputation, long Money, long Loan);
@@ -34,12 +35,16 @@ public sealed class LegacyScenarioState
     public const int MenuRows = 20;
 
     private const int ConstructionSize = 0xd;
+    private const int StepAfterConstructions = 827; // DS:4A84 behind the list of sites; DS:4A88 (day) just before it
+    private const int StatisticsAfterStep = 0x68;
+    private const int StatisticFields = 12;
     private const int MenuAfterLists = 76916; // the same in all 13 shipped files
     private const int Views = 4;
     private const int IslandSize = 0x364;
     private const int LodgingSize = 0x2c;
     private const int OtherSize = 0x1b;
     private const int LodgingChargeOffset = 0x12;
+    private const int LodgingStayingOffset = 0x10;
     private const int OtherChargeOffset = 0x16;
     private const int TypeGridOffset = LegacyScenarioReader.RuntimeGridOffset + (2 * GridSide * GridSide);
     private const int GridSide = 251;
@@ -56,8 +61,12 @@ public sealed class LegacyScenarioState
         IReadOnlyList<LegacyOwnerState> owners,
         IReadOnlyList<IReadOnlyList<IReadOnlyList<int>>>? menu,
         bool insured,
-        int? startDay)
+        int? startDay,
+        int? monthStep = null,
+        long[][]? monthStatistics = null)
     {
+        MonthStep = monthStep;
+        MonthStatistics = monthStatistics;
         Insured = insured;
         StartDay = startDay;
         Buildings = buildings;
@@ -78,6 +87,18 @@ public sealed class LegacyScenarioState
     public int? StartDay { get; }
 
     public IReadOnlyList<LegacyBuildingState> Buildings { get; }
+
+    /// <summary>
+    /// The month step counter (<c>DS:4A84</c>): five steps a day, reset on the 1st; the step a booking of the month
+    /// belongs to is fixed (0x20 lodging, 0x4E all other buildings). Null if the value is not plausible.
+    /// </summary>
+    public int? MonthStep { get; }
+
+    /// <summary>
+    /// The sums of the month gathered so far (<c>DS:4AEE</c>): twelve fields (0/1 rent of houses/hotels, 2/3
+    /// turnover of gastronomy/the rest, 4..7 their upkeep, ...) of eight owners, in currency units.
+    /// </summary>
+    public long[][]? MonthStatistics { get; }
 
     /// <summary>Index 0 is the player.</summary>
     public IReadOnlyList<LegacyOwnerState> OwnerStates { get; }
@@ -115,9 +136,41 @@ public sealed class LegacyScenarioState
                 BinaryPrimitives.ReadInt32LittleEndian(block[(LoanOffset + (4 * i))..]));
         }
 
-        return owners.Any(o => o.Advertising > 7 || o.Reputation > 100)
-            ? null
-            : new LegacyScenarioState(buildings, owners, TryReadMenu(file[..accounts], position), file[ListOffset - 1] != 0, ReadDay(file));
+        if (owners.Any(o => o.Advertising > 7 || o.Reputation > 100))
+        {
+            return null;
+        }
+
+        var (step, statistics) = ReadMonth(file[..accounts], position);
+        return new LegacyScenarioState(buildings, owners, TryReadMenu(file[..accounts], position), file[ListOffset - 1] != 0, ReadDay(file), step, statistics);
+    }
+
+    private static (int? Step, long[][]? Statistics) ReadMonth(ReadOnlySpan<byte> file, int position)
+    {
+        if (!TrySkip(file, ref position, ConstructionSize, file.Length) ||
+            position + StepAfterConstructions + StatisticsAfterStep + (StatisticFields * Owners * 4) > file.Length)
+        {
+            return (null, null);
+        }
+
+        var step = BinaryPrimitives.ReadInt32LittleEndian(file[(position + StepAfterConstructions)..]);
+        if (step is < 0 or > 400)
+        {
+            return (null, null);
+        }
+
+        var block = file[(position + StepAfterConstructions + StatisticsAfterStep)..];
+        var statistics = new long[StatisticFields][];
+        for (var field = 0; field < StatisticFields; field++)
+        {
+            statistics[field] = new long[Owners];
+            for (var owner = 0; owner < Owners; owner++)
+            {
+                statistics[field][owner] = BinaryPrimitives.ReadInt32LittleEndian(block[(((field * Owners) + owner) * 4)..]);
+            }
+        }
+
+        return (step, statistics);
     }
 
     private static int? ReadDay(ReadOnlySpan<byte> file)
@@ -199,7 +252,8 @@ public sealed class LegacyScenarioState
 
             result.Add(new LegacyBuildingState(
                 record[0], record[1], record[2], row, col, record[7],
-                BinaryPrimitives.ReadUInt32LittleEndian(record[chargeOffset..])));
+                BinaryPrimitives.ReadUInt32LittleEndian(record[chargeOffset..]),
+                size == LodgingSize ? Math.Max(0, (int)BinaryPrimitives.ReadInt16LittleEndian(record[LodgingStayingOffset..])) : 0));
         }
 
         return true;

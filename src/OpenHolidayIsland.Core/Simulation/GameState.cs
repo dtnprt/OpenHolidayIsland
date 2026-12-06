@@ -589,6 +589,7 @@ public sealed partial class GameState
     public void AdvanceDay()
     {
         LeaveAllAuctions(); // an auction nobody attended is decided among the others
+        SettleFirstMonth(Date.Day); // what the original books on the day the scenario was saved
         Date = Date.AddDays(1);
 
         var finished = false;
@@ -623,7 +624,12 @@ public sealed partial class GameState
 
         if (Date.Day == 1)
         {
+            _firstMonth = null;
             SettleMonthStart();
+        }
+        else if (SettleFirstMonth(Date.Day))
+        {
+            // the first month runs on the counter of the scenario file
         }
         else if (Date.Day == LodgingSettlementDay)
         {
