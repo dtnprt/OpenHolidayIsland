@@ -373,7 +373,7 @@ public sealed class OriginalDataTests
         var stored = session.Scenario.State!;
         Assert.Equal(3, stored.ScenarioNumber);
         Assert.Equal(2_000_000, stored.MaxDebt);
-        Assert.Equal((1061, 206), stored.IslandGreens[0]); // the island without buildings: area and green counter
+        Assert.Equal((1061, 206, 0), stored.IslandGreens[0]); // the island without buildings: area, green, built
         foreach (var scenario in installation.EnumerateScenarios())
         {
             var file = GameSession.Start(root, scenario).Scenario.State!;

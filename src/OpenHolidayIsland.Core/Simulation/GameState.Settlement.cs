@@ -216,6 +216,14 @@ public sealed partial class GameState
             }
         }
 
+        foreach (var ((row, col), drift) in _builtDrift)
+        {
+            if (map.At(row, col) is >= 0 and var id)
+            {
+                islands[id].Built += drift;
+            }
+        }
+
         foreach (var building in EnumerateBuildings())
         {
             var id = IslandOf(map, building);

@@ -119,10 +119,10 @@ public sealed class LegacyScenarioState
     public IReadOnlyList<LegacyOwnerState> OwnerStates { get; }
 
     /// <summary>
-    /// The island records' land area and green counter (<c>+0x352/+0x354</c>). The original only counts the
-    /// counter on (palms planted, nature finished) and never takes off a palm that dies, so it runs ahead of the map.
+    /// The island records' land area, green and built counter (<c>+0x352/+0x354/+0x356</c>). The original keeps
+    /// both counters by adding and taking off and never takes off a palm that dies, so they drift from the map.
     /// </summary>
-    public IReadOnlyList<(int Area, int Green)> IslandGreens { get; private init; } = [];
+    public IReadOnlyList<(int Area, int Green, int Built)> IslandGreens { get; private init; } = [];
 
     /// <summary>The original's scenario number (<c>DS:006E</c>): 0 standard game, 1..6 scenarios, 8..13 expansion.</summary>
     public int ScenarioNumber { get; private init; }
@@ -153,7 +153,7 @@ public sealed class LegacyScenarioState
 
         var accounts = file.Length - AccountsFromEnd;
         var position = ListOffset;
-        var greens = new List<(int Area, int Green)>();
+        var greens = new List<(int Area, int Green, int Built)>();
         if (!TrySkip(file, ref position, IslandSize, accounts))
         {
             return null;
@@ -162,7 +162,8 @@ public sealed class LegacyScenarioState
         for (var record = ListOffset + 2; record + IslandSize <= position; record += IslandSize)
         {
             greens.Add((BinaryPrimitives.ReadUInt16LittleEndian(file[(record + IslandAreaOffset)..]),
-                BinaryPrimitives.ReadUInt16LittleEndian(file[(record + IslandAreaOffset + 2)..])));
+                BinaryPrimitives.ReadUInt16LittleEndian(file[(record + IslandAreaOffset + 2)..]),
+                BinaryPrimitives.ReadInt16LittleEndian(file[(record + IslandAreaOffset + 4)..])));
         }
 
         var buildings = new List<LegacyBuildingState>();

@@ -41,6 +41,9 @@ public sealed class SaveData
     /// <summary>Dead palms the green counters still hold, as row, column and count.</summary>
     public List<int[]>? GreenDrift { get; set; }
 
+    /// <summary>How far the built counters of a loaded original save were off the map, as row, column and count.</summary>
+    public List<int[]>? BuiltDrift { get; set; }
+
     public long LastMonthResult { get; set; }
 
     public GoalStatus GoalStatus { get; set; }
@@ -144,6 +147,7 @@ public sealed partial class GameState
             Reputations = _reputation,
             GreenQuality = _greenQuality,
             GreenDrift = [.. _greenDrift.Select(d => new[] { d.Key.Row, d.Key.Col, d.Value })],
+            BuiltDrift = [.. _builtDrift.Select(d => new[] { d.Key.Row, d.Key.Col, d.Value })],
             LastMonthResult = _lastMonthResult,
             GoalStatus = GoalStatus,
             CurrentYear = CurrentYear.Values,
@@ -231,14 +235,8 @@ public sealed partial class GameState
             state.MaxDebt = data.MaxDebt;
             state._greenQuality = data.GreenQuality;
             state._lastMonthResult = data.LastMonthResult;
-            state._greenDrift.Clear();
-            foreach (var cell in data.GreenDrift ?? [])
-            {
-                if (cell is [var row, var col, var count])
-                {
-                    state._greenDrift[(row, col)] = count;
-                }
-            }
+            Restore(state._greenDrift, data.GreenDrift);
+            Restore(state._builtDrift, data.BuiltDrift);
 
             if (data.Reputations is { Length: Players })
             {
@@ -287,5 +285,17 @@ public sealed partial class GameState
         }
 
         return state;
+    }
+
+    private static void Restore(Dictionary<(int Row, int Col), int> drift, List<int[]>? cells)
+    {
+        drift.Clear();
+        foreach (var cell in cells ?? [])
+        {
+            if (cell is [var row, var col, var count])
+            {
+                drift[(row, col)] = count;
+            }
+        }
     }
 }

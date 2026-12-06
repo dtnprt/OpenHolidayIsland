@@ -17,6 +17,7 @@ public sealed partial class GameState
     // The original counts an island's green on (1010:1129: a palm planted) but leaves it when a palm dies, so its
     // green runs ahead of the map. These are the dead palms still counted, by cell, and what a file brought along.
     private readonly Dictionary<(int Row, int Col), int> _greenDrift = [];
+    private readonly Dictionary<(int Row, int Col), int> _builtDrift = [];
     private Random? _palmRandom;
 
     private Random PalmRandom => _palmRandom ??= new Random(_seed ^ 0x129e);
@@ -66,7 +67,7 @@ public sealed partial class GameState
         return changed;
     }
 
-    /// <summary>The green counters of a file, as far as they run ahead of the palms and nature on the map.</summary>
+    /// <summary>The green and built counters of a file, as far as they drift from the map.</summary>
     private void TakeOverGreen()
     {
         if (_session.Scenario.State is not { IslandGreens.Count: > 0 } state)
@@ -76,15 +77,24 @@ public sealed partial class GameState
 
         var islands = SurveyIslands();
         var map = Islands;
-        foreach (var (area, green) in state.IslandGreens)
+        foreach (var (area, green, built) in state.IslandGreens)
         {
             var matching = Enumerable.Range(0, islands.Count).Where(i => islands[i].Area == area).ToList();
-            if (matching.Count != 1 || green <= islands[matching[0]].Green || FirstCellOf(map, matching[0]) is not { } cell)
+            if (matching.Count != 1 || FirstCellOf(map, matching[0]) is not { } cell)
             {
                 continue;
             }
 
-            _greenDrift[cell] = green - islands[matching[0]].Green;
+            var island = islands[matching[0]];
+            if (green > island.Green)
+            {
+                _greenDrift[cell] = green - island.Green;
+            }
+
+            if (built != island.Built)
+            {
+                _builtDrift[cell] = built - island.Built;
+            }
         }
     }
 
