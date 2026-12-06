@@ -69,6 +69,8 @@ public sealed partial class AuctionWindow : UiWindow
         _hammer = _hand = -1;
         _mouth = _eyes = _brows = 0;
         _raiseStep = -1;
+        _shownPrice = auction.Price;
+        _flash = 0;
         _started = !Ui.Settings.AuctionWaits; // option "Auktion wartet": the lot waits for the button "starten"
         Ui.Invalidate();
     }
@@ -117,6 +119,11 @@ public sealed partial class AuctionWindow : UiWindow
 
     public override void Update(double seconds)
     {
+        if (Modern)
+        {
+            AnimateModern(Math.Min(seconds, 0.5));
+        }
+
         if (!Modern && _raiseStep >= 0)
         {
             _raiseTime += Math.Min(seconds, 0.5);
