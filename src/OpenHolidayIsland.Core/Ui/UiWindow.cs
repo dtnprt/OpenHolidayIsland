@@ -36,6 +36,8 @@ public enum UiKey
     Demolish,
     Info,
     Debug,
+    Layer,
+    Problems,
 }
 
 /// <summary>A clickable area of a window, rebuilt on every paint.</summary>

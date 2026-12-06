@@ -696,4 +696,43 @@ public sealed class OriginalDataTests
             }
         }
     }
+
+    [Fact]
+    public void The_modern_interface_steps_through_the_colour_layers_and_opens_the_problem_list()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var saves = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        try
+        {
+            var ui = new GameUi(root, saves);
+            ui.Settings.Modern = false;
+            ui.StartScenario(ui.Installation.EnumerateScenarios()[0]);
+            ui.KeyDown(UiKey.Layer);
+            ui.KeyDown(UiKey.Problems);
+            Assert.Equal(MapLayer.None, ui.Main!.Layer); // the original has neither
+            Assert.False(ui.IsOpen<ProblemsWindow>());
+
+            ui.Settings.Modern = true;
+            foreach (var expected in new[] { MapLayer.Utilisation, MapLayer.Condition, MapLayer.Connection, MapLayer.Location, MapLayer.None })
+            {
+                ui.KeyDown(UiKey.Layer);
+                Assert.Equal(expected, ui.Main.Layer);
+            }
+
+            ui.KeyDown(UiKey.Problems);
+            Assert.True(ui.IsOpen<ProblemsWindow>());
+            Assert.Equal(MapLayer.Condition, ProblemsWindow.LayerFor(ProblemKind.PoorCondition));
+        }
+        finally
+        {
+            if (Directory.Exists(saves))
+            {
+                Directory.Delete(saves, true);
+            }
+        }
+    }
 }

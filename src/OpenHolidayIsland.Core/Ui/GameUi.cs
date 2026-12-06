@@ -1015,6 +1015,12 @@ public sealed partial class GameUi
             case UiKey.Save:
                 SaveGame("Schnellspeicher");
                 break;
+            case UiKey.Layer when Settings.Modern:
+                Main?.NextLayer();
+                break;
+            case UiKey.Problems when Settings.Modern && State is not null:
+                Toggle(() => new ProblemsWindow(this));
+                break;
         }
 
         Invalidate();

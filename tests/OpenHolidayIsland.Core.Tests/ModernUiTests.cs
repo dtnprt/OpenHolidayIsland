@@ -33,6 +33,22 @@ public sealed class ModernUiTests
     }
 
     [Fact]
+    public void Polygons_fill_a_diamond_and_shared_edges_meet_without_overlap()
+    {
+        var image = new RgbaImage(64, 40);
+        var canvas = new UiCanvas(image).Sub(0, 4, 64, 36);
+        (int X, int Y)[] left = [(16, 0), (32, 8), (16, 16), (0, 8)];
+        (int X, int Y)[] right = [(32, 8), (48, 16), (32, 24), (16, 16)];
+        canvas.Polygon(left, new UiColor(100, 0, 0), 128);
+        canvas.Polygon(right, new UiColor(100, 0, 0), 128);
+
+        Assert.Equal(50, Red(image, 16, 12)); // centre of the first diamond, half covered
+        Assert.Equal(0, Red(image, 2, 6)); // outside its corner
+        Assert.Equal(50, Red(image, 24, 16)); // on the shared edge: drawn once, not twice
+        Assert.Equal(50, Red(image, 32, 20));
+    }
+
+    [Fact]
     public void Blur_evens_out_what_lies_below()
     {
         var image = new RgbaImage(64, 64);

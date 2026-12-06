@@ -61,6 +61,7 @@ public sealed partial class MainWindow
         PaintFigures(canvas, clockLeft - 10);
         PaintDock(canvas);
         PaintZoomButtons(canvas);
+        PaintLayerBar(canvas);
         PaintNotices(canvas);
         PaintToast(canvas);
         PaintPointerInfo(canvas);
@@ -141,6 +142,8 @@ public sealed partial class MainWindow
             figures.Add(("Ziel", $"{percent} %", percent >= 100 ? Theme.Good : Theme.Text, () => Ui.Open(() => new MessageWindow(Ui)).Show(_state.Goal.Title, _state.Goal.Description)));
         }
 
+        var problems = CurrentProblems.Count;
+        figures.Add(("Probleme", GameUi.Number(problems), problems > 0 ? Theme.Warn : Theme.Good, () => Ui.Toggle(() => new ProblemsWindow(Ui))));
         if (_state.Constructions.Count > 0)
         {
             figures.Add(("Baustellen", GameUi.Number(_state.Constructions.Count), Theme.Warn, null));
@@ -421,6 +424,11 @@ public sealed partial class MainWindow
         var width = Type.Measure(text) + 28;
         var free = FreeArea(Ui);
         var rect = new UiRect(free.X + ((free.Width - width) / 2), free.Bottom - 32, width, 28);
+        if (rect.X < _layerBar.Right && rect.Bottom > _layerBar.Y)
+        {
+            rect = rect with { Y = _layerBar.Y - rect.Height - 6 }; // above the layer switch
+        }
+
         Glass(canvas, rect, 14);
         Type.Draw(canvas, text, rect.X + 14, rect.Y + 5, Theme.Text);
     }

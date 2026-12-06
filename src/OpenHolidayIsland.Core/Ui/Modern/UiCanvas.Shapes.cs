@@ -48,6 +48,53 @@ public readonly partial struct UiCanvas
         });
     }
 
+    /// <summary>
+    /// A filled convex polygon (corners in units, in order around it); a pixel belongs to it when its centre does,
+    /// so neighbouring polygons that share an edge neither overlap nor leave a gap.
+    /// </summary>
+    public void Polygon(ReadOnlySpan<(int X, int Y)> corners, UiColor color, int alpha = 255)
+    {
+        if (corners.Length < 3)
+        {
+            return;
+        }
+
+        Span<(double X, double Y)> points = stackalloc (double X, double Y)[corners.Length];
+        double top = double.MaxValue, bottom = double.MinValue;
+        for (var i = 0; i < corners.Length; i++)
+        {
+            points[i] = ((corners[i].X + _originX) * Scale, (corners[i].Y + _originY) * Scale);
+            top = Math.Min(top, points[i].Y);
+            bottom = Math.Max(bottom, points[i].Y);
+        }
+
+        var clip = Pixels(_clip);
+        var first = Math.Max(clip.Y, (int)Math.Ceiling(top - 0.5));
+        var last = Math.Min(clip.Bottom - 1, (int)Math.Floor(bottom - 0.5));
+        for (var ty = first; ty <= last; ty++)
+        {
+            var y = ty + 0.5;
+            double left = double.MaxValue, right = double.MinValue;
+            for (var i = 0; i < points.Length; i++)
+            {
+                var (a, b) = (points[i], points[(i + 1) % points.Length]);
+                if ((a.Y <= y && b.Y > y) || (b.Y <= y && a.Y > y))
+                {
+                    var x = a.X + ((y - a.Y) * (b.X - a.X) / (b.Y - a.Y));
+                    left = Math.Min(left, x);
+                    right = Math.Max(right, x);
+                }
+            }
+
+            var from = Math.Max(clip.X, (int)Math.Ceiling(left - 0.5));
+            var to = Math.Min(clip.Right - 1, (int)Math.Ceiling(right - 0.5) - 1);
+            for (var tx = from; tx <= to; tx++)
+            {
+                Mix(Target, tx, ty, color, alpha);
+            }
+        }
+    }
+
     /// <summary>A rounded outline, one target pixel wide.</summary>
     public void Outline(UiRect rect, int radius, UiColor color, int alpha = 255)
     {

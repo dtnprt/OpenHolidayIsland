@@ -547,7 +547,11 @@ public sealed partial class MainWindow : UiWindow
     {
         var (vx, vy) = ViewOrigin;
         PaintTerrain(canvas, vx, vy);
-        if (Ui.Settings.Border == BorderMode.Utilisation)
+        if (Modern && Layer != MapLayer.None)
+        {
+            PaintLayer(canvas, vx, vy);
+        }
+        else if (Ui.Settings.Border == BorderMode.Utilisation)
         {
             PaintUtilisationBorders(canvas, vx, vy);
         }
@@ -693,18 +697,11 @@ public sealed partial class MainWindow : UiWindow
 
     private void Outline(UiCanvas canvas, int vx, int vy, int row, int col, int rows, int cols, UiColor color, bool frontOnly = false)
     {
-        var lastRow = row + rows - 1;
-        var lastCol = col + cols - 1;
-        if (!Inside(row - 1, col - 1) || !Inside(lastRow, lastCol))
+        if (Footprint(vx, vy, row, col, rows, cols) is not { } corners)
         {
             return;
         }
 
-        var top = ToScreen(Vertex(row - 1, col - 1, row, col), vx, vy);
-        var right = ToScreen(Vertex(lastRow, col - 1, lastRow, col), vx, vy);
-        var bottom = ToScreen(Vertex(lastRow, lastCol, lastRow, lastCol), vx, vy);
-        var left = ToScreen(Vertex(row - 1, lastCol, row, lastCol), vx, vy);
-        (int X, int Y)[] corners = [top, right, bottom, left];
         if (frontOnly)
         {
             // The original marks the two lower edges of a building (the V of seg11:195E), in every view.
@@ -720,6 +717,25 @@ public sealed partial class MainWindow : UiWindow
             var (p, q) = (corners[i], corners[(i + 1) % 4]);
             canvas.Line(p.X, p.Y, q.X, q.Y, color);
         }
+    }
+
+    /// <summary>Screen corners of a footprint on the ground, in order around it; null at the edge of the map.</summary>
+    private (int X, int Y)[]? Footprint(int vx, int vy, int row, int col, int rows, int cols)
+    {
+        var lastRow = row + rows - 1;
+        var lastCol = col + cols - 1;
+        if (!Inside(row - 1, col - 1) || !Inside(lastRow, lastCol))
+        {
+            return null;
+        }
+
+        return
+        [
+            ToScreen(Vertex(row - 1, col - 1, row, col), vx, vy),
+            ToScreen(Vertex(lastRow, col - 1, lastRow, col), vx, vy),
+            ToScreen(Vertex(lastRow, lastCol, lastRow, lastCol), vx, vy),
+            ToScreen(Vertex(row - 1, lastCol, row, lastCol), vx, vy),
+        ];
     }
 
     /// <summary>World pixel of the height vertex (vr, vc), seen as a corner of the cell (row, col).</summary>

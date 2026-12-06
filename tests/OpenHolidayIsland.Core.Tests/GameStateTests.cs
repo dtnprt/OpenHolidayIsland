@@ -435,6 +435,28 @@ public sealed class GameStateTests : IDisposable
     }
 
     [Fact]
+    public void The_problem_list_names_missing_roads_transport_utilities_and_run_down_buildings()
+    {
+        _state.Build(52, 50, 50);
+        var house = _state.BuildingAt(50, 50)!;
+        Assert.True(house.Info.IsLodging);
+
+        var problems = _state.Problems();
+        Assert.Contains(problems, p => p.Kind == ProblemKind.NoRoad && p.Building == house);
+        var transport = Assert.Single(problems, p => p.Kind == ProblemKind.Transport);
+        Assert.Equal((0, house.Info.Capacity), (transport.Have, transport.Need));
+        Assert.Equal([28, 32, 33], problems.Where(p => p.Kind == ProblemKind.Supply).Select(p => p.SupplyType).Order());
+        Assert.Equal(ProblemKind.Transport, problems[0].Kind); // islands first
+
+        Assert.Equal(BuildResult.Ok, _state.BuildRoad(50, 50 + house.Info.Cols));
+        house.Wear = 10;
+        problems = _state.Problems();
+        Assert.DoesNotContain(problems, p => p.Kind == ProblemKind.NoRoad);
+        Assert.Contains(problems, p => p.Kind == ProblemKind.PoorCondition && p.Have == house.Condition);
+        Assert.DoesNotContain(problems, p => p.Kind is ProblemKind.FewGuests or ProblemKind.Loss); // not settled yet
+    }
+
+    [Fact]
     public void Buildings_that_allow_it_stand_on_a_slope_and_pay_for_the_foundation()
     {
         Assert.Equal(BuildResult.Ok, _state.ChangeHeight(30, 30, 1)); // cell (31, 31) slopes down from its north corner

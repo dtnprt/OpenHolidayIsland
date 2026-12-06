@@ -34,6 +34,8 @@ internal static class SdlKeys
         SDL_Keycode.SDLK_M => HostKey.M,
         SDL_Keycode.SDLK_O => HostKey.O,
         SDL_Keycode.SDLK_R => HostKey.R,
+        SDL_Keycode.SDLK_L => HostKey.L,
+        SDL_Keycode.SDLK_P => HostKey.P,
         SDL_Keycode.SDLK_Q => HostKey.Q,
         SDL_Keycode.SDLK_E => HostKey.E,
         SDL_Keycode.SDLK_S => HostKey.S,

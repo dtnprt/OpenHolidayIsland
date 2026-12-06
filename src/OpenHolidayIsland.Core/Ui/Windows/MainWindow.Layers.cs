@@ -1,0 +1,169 @@
+using OpenHolidayIsland.Core.Simulation;
+using OpenHolidayIsland.Core.Ui.Modern;
+using OpenHolidayIsland.Core.World;
+
+namespace OpenHolidayIsland.Core.Ui.Windows;
+
+/// <summary>A colour layer over the map of the modern interface (not in the original).</summary>
+public enum MapLayer
+{
+    None,
+    Utilisation,
+    Condition,
+    Connection,
+    Location,
+}
+
+public sealed partial class MainWindow
+{
+    private const int LayerAlpha = 150;
+    private const int ForeignAlpha = 120;
+
+    private static readonly (MapLayer Layer, string Name, string Help)[] Layers =
+    [
+        (MapLayer.None, "Aus", "Keine Farbebene"),
+        (MapLayer.Utilisation, "Auslastung", "Wie voll Ihre Gebäude sind"),
+        (MapLayer.Condition, "Zustand", "Wie gut Ihre Gebäude erhalten sind"),
+        (MapLayer.Connection, "Anschluss", "Wie nah Ihre Gebäude an einer Straße liegen"),
+        (MapLayer.Location, "Lage", "Wie gut sich ein Feld für Unterkünfte eignet"),
+    ];
+
+    private UiRect _layerBar;
+    private (DateOnly Date, long Money, int Buildings)? _problemKey;
+    private IReadOnlyList<Problem> _problems = [];
+
+    /// <summary>The colour layer shown over the map (modern interface only).</summary>
+    public MapLayer Layer { get; set; }
+
+    /// <summary>Steps to the next colour layer, after the last back to none.</summary>
+    public void NextLayer()
+    {
+        Layer = (MapLayer)(((int)Layer + 1) % Layers.Length);
+        Ui.ShowMessage($"Farbebene: {Layers[(int)Layer].Name} (L)");
+    }
+
+    /// <summary>The problem list, worked out again when the day, the money or the buildings change.</summary>
+    public IReadOnlyList<Problem> CurrentProblems
+    {
+        get
+        {
+            var key = (_state.Date, _state.Money, _state.Constructions.Count + _state.EnumerateBuildings().Count);
+            if (_problemKey != key)
+            {
+                _problemKey = key;
+                _problems = _state.Problems();
+            }
+
+            return _problems;
+        }
+    }
+
+    /// <summary>Red through yellow to green for 0 to 100 percent.</summary>
+    public static UiColor LayerColor(int percent)
+    {
+        percent = Math.Clamp(percent, 0, 100);
+        var (from, to, t) = percent < 50 ? (Theme.Bad, Theme.Warn, percent / 50.0) : (Theme.Warn, Theme.Good, (percent - 50) / 50.0);
+        static byte Mix(byte a, byte b, double t) => (byte)Math.Round(a + ((b - a) * t));
+        return new UiColor(Mix(from.R, to.R, t), Mix(from.G, to.G, t), Mix(from.B, to.B, t));
+    }
+
+    /// <summary>The value a building shows on a layer, in percent.</summary>
+    private int LayerValue(PlacedBuilding building) => Layer switch
+    {
+        MapLayer.Utilisation => building.Utilisation,
+        MapLayer.Condition => building.Condition,
+        _ => _state.Connection(building),
+    };
+
+    private void PaintLayer(UiCanvas canvas, int vx, int vy)
+    {
+        if (Layer == MapLayer.Location)
+        {
+            PaintLocationLayer(canvas, vx, vy);
+            return;
+        }
+
+        // The player's buildings in colour, everybody else's dimmed: their figures are not the player's business.
+        foreach (var building in _state.EnumerateBuildings())
+        {
+            var info = building.Info;
+            if (Footprint(vx, vy, building.Row, building.Col, info.Rows, info.Cols) is not { } corners)
+            {
+                continue;
+            }
+
+            if (building.Owner == GameState.PlayerOwner)
+            {
+                canvas.Polygon(corners, LayerColor(LayerValue(building)), LayerAlpha);
+            }
+            else
+            {
+                canvas.Polygon(corners, Theme.Panel, ForeignAlpha);
+            }
+        }
+    }
+
+    /// <summary>The location value of every land cell in view (neutral 127 is the middle of the scale).</summary>
+    private void PaintLocationLayer(UiCanvas canvas, int vx, int vy)
+    {
+        var area = MapArea;
+        var ground = _state.Session.RuntimeGrids[1];
+        for (var row = LegacyMapGrid.FirstPlayableCoordinate; row <= LegacyMapGrid.LastPlayableCoordinate; row++)
+        {
+            for (var col = LegacyMapGrid.FirstPlayableCoordinate; col <= LegacyMapGrid.LastPlayableCoordinate; col++)
+            {
+                var (wx, wy) = _renderer.MapCellToWorld(row, col);
+                var (sx, sy) = ToScreen((wx, wy), vx, vy);
+                if (sx > area.Right || sy > area.Bottom + 100 || sx + (int)(64 * Zoom) < area.X || sy + (int)(32 * Zoom) < area.Y - 100)
+                {
+                    continue;
+                }
+
+                if (ground.GetValue(row, col) == 2 || Footprint(vx, vy, row, col, 1, 1) is not { } corners)
+                {
+                    continue; // sea
+                }
+
+                canvas.Polygon(corners, LayerColor(_state.Location.At(row, col) * 100 / 255), LayerAlpha);
+            }
+        }
+    }
+
+    /// <summary>The layer switch with its legend, at the lower left of the free area.</summary>
+    private void PaintLayerBar(UiCanvas canvas)
+    {
+        const int segment = 78;
+        var free = FreeArea(Ui);
+        var legend = Layer != MapLayer.None;
+        var panel = new UiRect(free.X + 8, free.Bottom - (legend ? 76 : 46) - 6, 12 + (Layers.Length * (segment + 2)), legend ? 76 : 46);
+        Hud(canvas, panel);
+        _layerBar = panel;
+        for (var i = 0; i < Layers.Length; i++)
+        {
+            var (layer, name, help) = Layers[i];
+            var rect = new UiRect(panel.X + 6 + (i * (segment + 2)), panel.Y + 8, segment, 30);
+            ModernButton(canvas, rect, name, () => Layer = layer, Layer == layer, flat: Layer != layer, help: $"{help} (L)");
+        }
+
+        if (!legend)
+        {
+            return;
+        }
+
+        var bar = new UiRect(panel.X + 70, panel.Y + 50, panel.Width - 140, 10);
+        for (var x = 0; x < bar.Width; x++)
+        {
+            canvas.Round(new UiRect(bar.X + x, bar.Y, 1, bar.Height), 0, LayerColor(x * 100 / Math.Max(1, bar.Width - 1)));
+        }
+
+        var (low, high) = Layer switch
+        {
+            MapLayer.Utilisation => ("leer", "voll"),
+            MapLayer.Condition => ("verfallen", "neu"),
+            MapLayer.Connection => ("keine Straße", "an der Straße"),
+            _ => ("schlecht", "gut"),
+        };
+        Type.Draw(canvas, low, bar.X - 6, bar.Y - 4, Theme.Muted, FontFace.Small, TextAlign.Right);
+        Type.Draw(canvas, high, bar.Right + 6, bar.Y - 4, Theme.Muted, FontFace.Small);
+    }
+}
