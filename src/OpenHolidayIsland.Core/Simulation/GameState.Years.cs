@@ -107,6 +107,17 @@ public sealed partial class GameState
             Appraise(building);
             building.CurrentStars = record.Stars;
         }
+
+        // Sites still under construction finish on their day; the file starts with the newest.
+        foreach (var site in state.Sites.Reverse())
+        {
+            if (Rules.Get(site.Type) is not null
+                && _session.RuntimeGrids[BuildingLayer].GetValue(site.Row, site.Col) == GameRules.ConstructionSiteType
+                && !_constructions.Any(c => c.Row == site.Row && c.Col == site.Col))
+            {
+                _constructions.Add(new Construction(site.Type, site.Row, site.Col, Math.Max(1, site.DaysLeft)));
+            }
+        }
     }
 
     /// <summary>Automatic renovation and the yearly rise of the credit limit (1008:4F64).</summary>

@@ -61,6 +61,76 @@ public sealed partial class GameState
         }
     }
 
+    /// <summary>
+    /// Takes over the computer players' working memory from a game saved by the original (10A8:32EC): strategy, step of
+    /// the building routine, chosen class and building, points, counters, road lists, the turn counter and the
+    /// buildings unlocked for them.
+    /// </summary>
+    private void ResumeOpponents(Data.LegacyOpponentSection section)
+    {
+        foreach (var saved in section.Players)
+        {
+            if (OpponentOf(saved.Owner) is not { } o)
+            {
+                continue;
+            }
+
+            o.Strategy = saved.Strategy switch
+            {
+                0 or 1 => OpponentStrategy.Build,
+                4 => OpponentStrategy.Wait,
+                5 => OpponentStrategy.Maintain,
+                _ => OpponentStrategy.Manage,
+            };
+            o.Step = saved.Plan switch
+            {
+                0 => OpponentStep.ChooseNeed,
+                1 => OpponentStep.ChooseType,
+                2 => OpponentStep.FindRoad,
+                3 => OpponentStep.FindSite,
+                4 => OpponentStep.Build,
+                5 or 6 => OpponentStep.Level,
+                7 => OpponentStep.LayRoad,
+                8 => OpponentStep.MoveIsland,
+                9 => OpponentStep.FindFirstIsland,
+                10 => OpponentStep.PlanRoad,
+                _ => OpponentStep.ChooseNeed,
+            };
+            o.Need = saved.Class is >= 0 and <= (int)OpponentNeed.Lodging ? (OpponentNeed)saved.Class : OpponentNeed.Lodging;
+            o.Type = saved.Building;
+            o.Position = Clamp(saved.Point);
+            o.Anchor = Clamp(saved.Spot);
+            o.RoadStart = Clamp(saved.RoadPoint);
+            o.Direction = saved.RoadDirection;
+            o.NewSettlement = saved.FirstBuilding;
+            o.FirstRoad = saved.FirstRoad;
+            o.RoadTries = saved.RoadTries;
+            o.BuildTries = saved.BuildTries;
+            o.IslandTries = saved.IslandTries;
+            o.PlanTries = saved.RoadPlanTries;
+            o.Waited = saved.Waited;
+            o.MaintenanceTurns = saved.MaintenanceTurns;
+            o.LevelHeight = saved.LevelHeight;
+            o.Bankrupt = saved.Bankrupt;
+            o.CreditExhausted = saved.CreditRefused;
+            o.SettlementEnds = saved.SettlementEnds.Select(e => new RoadEnd(e.Row, e.Col, e.Direction)).ToList();
+            o.RoadEnds = saved.RoadEnds.Select(e => new RoadEnd(e.Row, e.Col, e.Direction)).ToList();
+        }
+
+        // The original counts first and then picks owner turn % n + 2.
+        _opponentTurn = section.Turn + 1;
+        foreach (var type in section.BuildingTable)
+        {
+            if (Rules.Get(type) is { Availability: AvailableLater } && !_unlocked.Contains(type))
+            {
+                _unlocked.Add(type);
+            }
+        }
+
+        static MapPoint Clamp((int Row, int Col) point) =>
+            new(Math.Clamp(point.Row, FirstCell, LastCell), Math.Clamp(point.Col, FirstCell, LastCell));
+    }
+
     // A computer player who already owns something in the scenario starts looking from there (10B0:0011 of the
     // expansion).
     private MapPoint? FirstLandOf(int owner)

@@ -103,6 +103,11 @@ public sealed partial class GameState
         ApplyScenarioState();
         TakeOverGreen();
         StartOpponents(opponents ?? saved?.Opponents ?? Goal.Opponents, seed);
+        if (saved?.OpponentSection is { } section)
+        {
+            ResumeOpponents(section);
+        }
+
         ScheduleEvents();
         RecordHistory();
     }

@@ -10,6 +10,9 @@ namespace OpenHolidayIsland.Core.Data;
 public sealed record LegacyBuildingState(int Type, int Stars, int Connection, int Row, int Col, int Condition, long Charge, int Staying = 0);
 
 /// <summary>One of the eight owners; 1 is the player.</summary>
+/// <summary>A construction site: the building, its top left cell and the days still to go (list 3, 13 bytes).</summary>
+public sealed record LegacySiteState(int Type, int Row, int Col, int DaysLeft);
+
 public sealed record LegacyOwnerState(int Advertising, int Reputation, long Money, long Loan);
 
 /// <summary>
@@ -143,6 +146,12 @@ public sealed class LegacyScenarioState
     /// </summary>
     public int? Opponents { get; private init; }
 
+    /// <summary>The construction sites in the order of the file (the newest first).</summary>
+    public IReadOnlyList<LegacySiteState> Sites { get; private init; } = [];
+
+    /// <summary>The computer players' working memory (10A8:32EC); null if the file holds none that fits.</summary>
+    public LegacyOpponentSection? OpponentSection { get; private init; }
+
     /// <summary>Null when the file does not have the original's layout (every record must match the type grid).</summary>
     public static LegacyScenarioState? TryRead(ReadOnlySpan<byte> file)
     {
@@ -197,6 +206,8 @@ public sealed class LegacyScenarioState
             DifficultyLevel = difficulty is >= 0 and <= 2 ? difficulty : null,
             MaxDebt = ReadParameters(file[..accounts], position, out var opponents),
             Opponents = opponents,
+            Sites = ReadSites(file[..accounts], position),
+            OpponentSection = opponents is { } n ? LegacyOpponentReader.TryRead(file, accounts, n) : null,
             IslandGreens = greens,
         };
     }
@@ -213,6 +224,30 @@ public sealed class LegacyScenarioState
         opponents = count <= Owners - 1 && file[position + OpponentsAfterConstructions + 1] == count + 1 ? count : null;
         var debt = BinaryPrimitives.ReadInt32LittleEndian(file[(position + MaxDebtAfterConstructions)..]);
         return debt > 0 ? debt : null;
+    }
+
+    // Site records: x and y at 1 and 3, the days left at 5, the building at 7 (1068:32B5, 1078:15D9).
+    private static List<LegacySiteState> ReadSites(ReadOnlySpan<byte> file, int position)
+    {
+        var sites = new List<LegacySiteState>();
+        var count = BinaryPrimitives.ReadUInt16LittleEndian(file[position..]);
+        if (position + 2 + (count * ConstructionSize) > file.Length)
+        {
+            return sites;
+        }
+
+        for (var i = 0; i < count; i++)
+        {
+            var record = file.Slice(position + 2 + (i * ConstructionSize), ConstructionSize);
+            int row = BinaryPrimitives.ReadUInt16LittleEndian(record[1..]);
+            int col = BinaryPrimitives.ReadUInt16LittleEndian(record[3..]);
+            if (row < GridSide && col < GridSide)
+            {
+                sites.Add(new LegacySiteState(record[7], row, col, BinaryPrimitives.ReadInt16LittleEndian(record[5..])));
+            }
+        }
+
+        return sites;
     }
 
     private static (int Row, int Col)? ReadViewOrigin(ReadOnlySpan<byte> file)

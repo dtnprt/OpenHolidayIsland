@@ -215,4 +215,59 @@ public sealed class OpponentTests
         Assert.Equal(buildings, loaded.EnumerateBuildings().Count(b => b.Owner == opponent.Owner));
         Assert.Equal(money, loaded.Opponents[0].Money);
     }
+    [Fact]
+    public void A_game_saved_by_the_original_brings_the_working_memory_of_its_computer_players()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        // KOENIG.HIS is a saved game like any other: seven computer players, each in some step of its routine.
+        var (session, rules) = Load(root, "KOENIG");
+        var section = session.Scenario.State!.OpponentSection!;
+        Assert.Equal([2, 3, 4, 5, 6, 7, 8], section.Players.Select(p => p.Owner));
+        Assert.Equal(9, section.Players[0].Plan); // looking for its first island
+        Assert.True(section.Players[1].FirstBuilding);
+        Assert.Subset(section.BuildingTable.ToHashSet(), new HashSet<int> { 40, 41, 42, 43, 32, 33, 28 });
+        Assert.All(section.Players, p => Assert.InRange(p.Point.Row, 0, 250));
+
+        var state = new GameState(session, rules, resume: true);
+        using var saved = new MemoryStream();
+        state.Save(saved);
+        saved.Position = 0;
+        var data = SaveData.Read(saved);
+        Assert.Equal(section.Turn + 1, data.OpponentTurn);
+        Assert.Equal(OpponentStep.FindFirstIsland, data.Opponents![0].Step);
+        Assert.Equal(OpponentStep.ChooseType, data.Opponents[1].Step);
+        Assert.True(data.Opponents[1].NewSettlement);
+        Assert.Equal(section.Players[3].RoadEnds.Count, data.Opponents[3].RoadEnds.Count);
+    }
+
+    [Fact]
+    public void The_construction_sites_of_a_saved_game_are_read_with_building_cell_and_days_left()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var path = Directory.EnumerateFiles(root, "KOENIG.HIS", new EnumerationOptions { RecurseSubdirectories = true, MatchCasing = MatchCasing.CaseInsensitive }).First();
+        var file = File.ReadAllBytes(path).ToList();
+
+        // Behind the island, lodging and business lists comes the list of sites (13 bytes: -, x, y, days, type, class).
+        var position = LegacyScenarioState.ListOffset;
+        foreach (var size in new[] { 0x364, 0x2c, 0x1b })
+        {
+            position += 2 + (BitConverter.ToUInt16([.. file.GetRange(position, 2)]) * size);
+        }
+
+        Assert.Equal(0, BitConverter.ToUInt16([.. file.GetRange(position, 2)]));
+        file[position] = 1;
+        file.InsertRange(position + 2, [0, 120, 0, 77, 0, 19, 0, 42, 0, 0, 0, 0, 0]);
+
+        var state = LegacyScenarioState.TryRead(file.ToArray())!;
+        Assert.Equal([new LegacySiteState(42, 120, 77, 19)], state.Sites);
+        Assert.Equal(7, state.OpponentSection!.Players.Count);
+    }
 }
