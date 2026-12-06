@@ -627,22 +627,18 @@ public sealed partial class MainWindow : UiWindow
 
     private void PaintUtilisationBorders(UiCanvas canvas, int vx, int vy)
     {
+        // The original marks every building, whoever owns it (seg11:195E does not look at the owner).
         var swatches = Ui.Assets.Image("MENUAUS");
         foreach (var building in _state.EnumerateBuildings())
         {
-            if (building.Owner != GameState.PlayerOwner)
-            {
-                continue;
-            }
-
             var info = _state.Rules.Get(building.Type)!;
-            Outline(canvas, vx, vy, building.Row, building.Col, info.Rows, info.Cols, UtilisationColor(swatches, building.Utilisation));
+            Outline(canvas, vx, vy, building.Row, building.Col, info.Rows, info.Cols, UtilisationColor(swatches, building.Utilisation), frontOnly: true);
         }
 
         foreach (var site in _state.Constructions)
         {
             var info = _state.Rules.Get(site.Type)!;
-            Outline(canvas, vx, vy, site.Row, site.Col, info.Rows, info.Cols, Red);
+            Outline(canvas, vx, vy, site.Row, site.Col, info.Rows, info.Cols, Red, frontOnly: true);
         }
     }
 
@@ -695,7 +691,7 @@ public sealed partial class MainWindow : UiWindow
         }
     }
 
-    private void Outline(UiCanvas canvas, int vx, int vy, int row, int col, int rows, int cols, UiColor color)
+    private void Outline(UiCanvas canvas, int vx, int vy, int row, int col, int rows, int cols, UiColor color, bool frontOnly = false)
     {
         var lastRow = row + rows - 1;
         var lastCol = col + cols - 1;
@@ -708,10 +704,22 @@ public sealed partial class MainWindow : UiWindow
         var right = ToScreen(Vertex(lastRow, col - 1, lastRow, col), vx, vy);
         var bottom = ToScreen(Vertex(lastRow, lastCol, lastRow, lastCol), vx, vy);
         var left = ToScreen(Vertex(row - 1, lastCol, row, lastCol), vx, vy);
-        canvas.Line(top.X, top.Y, right.X, right.Y, color);
-        canvas.Line(right.X, right.Y, bottom.X, bottom.Y, color);
-        canvas.Line(bottom.X, bottom.Y, left.X, left.Y, color);
-        canvas.Line(left.X, left.Y, top.X, top.Y, color);
+        (int X, int Y)[] corners = [top, right, bottom, left];
+        if (frontOnly)
+        {
+            // The original marks the two lower edges of a building (the V of seg11:195E), in every view.
+            var front = Array.IndexOf(corners, corners.MaxBy(p => p.Y));
+            var (a, b, c) = (corners[(front + 3) % 4], corners[front], corners[(front + 1) % 4]);
+            canvas.Line(a.X, a.Y, b.X, b.Y, color);
+            canvas.Line(b.X, b.Y, c.X, c.Y, color);
+            return;
+        }
+
+        for (var i = 0; i < 4; i++)
+        {
+            var (p, q) = (corners[i], corners[(i + 1) % 4]);
+            canvas.Line(p.X, p.Y, q.X, q.Y, color);
+        }
     }
 
     /// <summary>World pixel of the height vertex (vr, vc), seen as a corner of the cell (row, col).</summary>
