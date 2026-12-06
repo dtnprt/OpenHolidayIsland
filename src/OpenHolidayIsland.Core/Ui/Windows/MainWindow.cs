@@ -60,9 +60,22 @@ public sealed partial class MainWindow : UiWindow
         _renderer = renderer;
         state.MapChanged += () => _layerKey = null;
         Zoom = ui.MapEnlargement;
-        var (row, col) = MapOverview.FindDensestCell(state.Session);
-        CenterOn(row, col);
+        if (state.Session.Scenario.State?.ViewOrigin is { } origin && renderer.Rotation == 0)
+        {
+            // The view the file was saved with: at 640 x 480 the cell's top sits in the corner of the 624 x 404 map;
+            // larger screens show the same middle.
+            var (x, y) = IsoMapRenderer.CellToWorld(origin.Row, origin.Col);
+            SetCenter(x + (OriginalMapWidth / 2), y + (OriginalMapHeight / 2));
+        }
+        else
+        {
+            var (row, col) = MapOverview.FindDensestCell(state.Session);
+            CenterOn(row, col);
+        }
     }
+
+    private const int OriginalMapWidth = 624;
+    private const int OriginalMapHeight = 404;
 
     public override int Width => Ui.Width;
 

@@ -35,6 +35,7 @@ public sealed class LegacyScenarioState
     public const int MenuRows = 20;
 
     private const int ConstructionSize = 0xd;
+    private const int ViewOriginOffset = 0x9ed43; // DS:5530/5532 behind DS:552C (word) and DS:552E (byte)
     private const int StepAfterConstructions = 827; // DS:4A84 behind the list of sites; DS:4A88 (day) just before it
     private const int StatisticsAfterStep = 0x68;
     private const int StatisticFields = 12;
@@ -63,8 +64,10 @@ public sealed class LegacyScenarioState
         bool insured,
         int? startDay,
         int? monthStep = null,
-        long[][]? monthStatistics = null)
+        long[][]? monthStatistics = null,
+        (int Row, int Col)? viewOrigin = null)
     {
+        ViewOrigin = viewOrigin;
         MonthStep = monthStep;
         MonthStatistics = monthStatistics;
         Insured = insured;
@@ -99,6 +102,12 @@ public sealed class LegacyScenarioState
     /// turnover of gastronomy/the rest, 4..7 their upkeep, ...) of eight owners, in currency units.
     /// </summary>
     public long[][]? MonthStatistics { get; }
+
+    /// <summary>
+    /// The map cell in the upper left corner of the view the file was saved with (<c>DS:5530/5532</c>, view 0):
+    /// at 640 x 480 the original shows the top of this cell exactly in the corner of the map. Null if not plausible.
+    /// </summary>
+    public (int Row, int Col)? ViewOrigin { get; }
 
     /// <summary>Index 0 is the player.</summary>
     public IReadOnlyList<LegacyOwnerState> OwnerStates { get; }
@@ -142,7 +151,14 @@ public sealed class LegacyScenarioState
         }
 
         var (step, statistics) = ReadMonth(file[..accounts], position);
-        return new LegacyScenarioState(buildings, owners, TryReadMenu(file[..accounts], position), file[ListOffset - 1] != 0, ReadDay(file), step, statistics);
+        return new LegacyScenarioState(buildings, owners, TryReadMenu(file[..accounts], position), file[ListOffset - 1] != 0, ReadDay(file), step, statistics, ReadViewOrigin(file));
+    }
+
+    private static (int Row, int Col)? ReadViewOrigin(ReadOnlySpan<byte> file)
+    {
+        int row = BinaryPrimitives.ReadInt16LittleEndian(file[ViewOriginOffset..]);
+        int col = BinaryPrimitives.ReadInt16LittleEndian(file[(ViewOriginOffset + 2)..]);
+        return row is > 0 and < GridSide && col is > 0 and < GridSide ? (row, col) : null;
     }
 
     private static (int? Step, long[][]? Statistics) ReadMonth(ReadOnlySpan<byte> file, int position)

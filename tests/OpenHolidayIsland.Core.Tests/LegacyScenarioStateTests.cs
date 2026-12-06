@@ -73,6 +73,21 @@ public sealed class LegacyScenarioStateTests
     }
 
     [Fact]
+    public void The_saved_view_is_read_from_the_block_in_front_of_the_lists()
+    {
+        var file = File();
+        Assert.Null(LegacyScenarioState.TryRead(file)!.ViewOrigin);
+
+        // KOENIG.HIS: DS:5530/5532 = 204/180, the hotel row the original shows at the start
+        BinaryPrimitives.WriteInt16LittleEndian(file.AsSpan(0x9ed43), 204);
+        BinaryPrimitives.WriteInt16LittleEndian(file.AsSpan(0x9ed45), 180);
+        Assert.Equal((204, 180), LegacyScenarioState.TryRead(file)!.ViewOrigin);
+
+        BinaryPrimitives.WriteInt16LittleEndian(file.AsSpan(0x9ed43), 300);
+        Assert.Null(LegacyScenarioState.TryRead(file)!.ViewOrigin);
+    }
+
+    [Fact]
     public void The_month_step_and_the_sums_of_the_month_follow_the_list_of_sites()
     {
         var file = File(padding: 2000);
