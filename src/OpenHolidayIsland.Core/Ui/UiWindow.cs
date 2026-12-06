@@ -25,6 +25,8 @@ public enum UiKey
     ZoomIn,
     ZoomOut,
     ZoomReset,
+    RotateLeft,
+    RotateRight,
     Finance,
     Overview,
     Buildings,

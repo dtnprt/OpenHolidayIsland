@@ -26,11 +26,13 @@ public enum HostKey
     A,
     B,
     D,
+    E,
     F,
     G,
     I,
     M,
     O,
+    Q,
     R,
     S,
     W,
@@ -84,6 +86,8 @@ public sealed class KeyboardInput
         HostKey.Plus => UiKey.ZoomIn,
         HostKey.Minus => UiKey.ZoomOut,
         HostKey.Digit0 => UiKey.ZoomReset,
+        HostKey.Q => UiKey.RotateLeft,
+        HostKey.E => UiKey.RotateRight,
         _ => null,
     };
 

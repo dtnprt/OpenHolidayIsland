@@ -130,9 +130,25 @@ public sealed partial class MainWindow : UiWindow
 
     public void CenterOn(int row, int col)
     {
-        var (x, y) = IsoMapRenderer.CellToWorld(row, col);
-        var height = Inside(row, col) ? _state.Session.RuntimeGrids[0].GetValue(row, col) : 0;
+        var (x, y) = _renderer.MapCellToWorld(row, col);
+        var height = Inside(row, col) ? _renderer.Lift(row, col) : 0;
         SetCenter(x + 32, y + 16 - (height * IsoMapRenderer.HeightStep));
+    }
+
+    /// <summary>The view, 0..3 (a quarter turn of the map each).</summary>
+    public int Rotation => _renderer.Rotation;
+
+    /// <summary>The map cell in the middle of the view.</summary>
+    public (int Row, int Col) CenterCell => _renderer.PickCell(CenterX, CenterY);
+
+    /// <summary>Turns the map by quarters (positive: clockwise), keeping the cell in the middle of the view.</summary>
+    public void Rotate(int quarters)
+    {
+        var (row, col) = CenterCell;
+        _renderer.Rotation += quarters;
+        _layerKey = null;
+        CenterOn(Math.Clamp(row, 1, 249), Math.Clamp(col, 1, 249));
+        Ui.Invalidate();
     }
 
     public void SetCenter(double x, double y)
@@ -509,7 +525,7 @@ public sealed partial class MainWindow : UiWindow
         Ui.Font.Draw(canvas.Sub(0, bottom, PanelWidth - 2, 16), Ui.Message, 4, 1);
         var corner = new UiRect(x, bottom, 16, 16);
         canvas.Draw(Ui.Assets.Image(IsDown(corner) ? "KOMPKNPR" : "KOMPKN"), x, bottom);
-        AddRegion(corner, () => Ui.ShowMessage("Drehen der Karte ist noch nicht umgesetzt."));
+        AddRegion(corner, () => Rotate(1));
     }
 
     private void PaintMap(UiCanvas canvas)
@@ -524,8 +540,8 @@ public sealed partial class MainWindow : UiWindow
         PaintCursor(canvas, vx, vy);
         foreach (var popup in _popups)
         {
-            var (wx, wy) = IsoMapRenderer.CellToWorld(popup.Row, popup.Col);
-            var lift = _state.Session.RuntimeGrids[0].GetValue(popup.Row, popup.Col) * IsoMapRenderer.HeightStep;
+            var (wx, wy) = _renderer.MapCellToWorld(popup.Row, popup.Col);
+            var lift = _renderer.Lift(popup.Row, popup.Col) * IsoMapRenderer.HeightStep;
             var (sx, sy) = ToScreen((wx + 32, wy - lift + 8), vx, vy);
             var py = sy - (int)((3 - popup.Left) * 6);
             if (Modern)
@@ -685,9 +701,11 @@ public sealed partial class MainWindow : UiWindow
     /// <summary>World pixel of the height vertex (vr, vc), seen as a corner of the cell (row, col).</summary>
     private (int X, int Y) Vertex(int vr, int vc, int row, int col)
     {
-        var (x, y) = IsoMapRenderer.CellToWorld(row, col);
-        var down = vr - row + 1;
-        var over = vc - col + 1;
+        var (x, y) = _renderer.MapCellToWorld(row, col);
+        var (viewRow, viewCol) = _renderer.MapToView(row, col);
+        var (vertexRow, vertexCol) = _renderer.MapVertexToView(vr, vc);
+        var down = vertexRow - viewRow + 1;
+        var over = vertexCol - viewCol + 1;
         var px = x + 32 + (32 * (down - over));
         var py = y + (16 * (down + over));
         var height = Inside(vr, vc) ? _state.Session.RuntimeGrids[0].GetValue(vr, vc) : 0;

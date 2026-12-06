@@ -63,6 +63,7 @@ Die Pakete unter `dist/` enthalten die .NET-Laufzeit und SDL3, aber keine Spield
 | Strg + Mausrad, `+` / `-`, Zwei-Finger-Zoom | Zoom (25 % bis 400 %) |
 | Option „Mausrad zoomt“ | Mausrad und Strg + Mausrad tauschen über der Karte die Rollen |
 | `0` | Zoom 100 % (Normalgröße) |
+| Q / E, Kompass unten rechts | Karte drehen |
 | Leertaste | Pause |
 | 1 / 2 / 3 | Spielgeschwindigkeit |
 | F / M / G / B / O | Finanzen / Übersichtskarte / Gebäudeübersicht / Baumenü / Optionen |

@@ -26,7 +26,6 @@ public static class UiText
         ["Das gehört Ihnen selbst."] = "You own this yourself.",
         ["Der Saboteur ist unterwegs."] = "The saboteur is on the way.",
         ["Der Tag der Abrechnung"] = "The day of reckoning",
-        ["Drehen der Karte ist noch nicht umgesetzt."] = "Rotating the map is not implemented yet.",
         ["Ein Spiel von:"] = "A game by:",
         ["Einnahmen / Monat"] = "Income / month",
         ["Eintritt: DM"] = "Admission: DM",

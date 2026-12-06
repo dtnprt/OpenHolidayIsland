@@ -332,6 +332,34 @@ public sealed class GameStateTests : IDisposable
         Assert.NotEqual((60, 60), IsoMapRenderer.WorldToCell(x + 32, y + 16 - 27));
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void A_turned_view_shows_and_picks_the_same_map_cells(int rotation)
+    {
+        var renderer = new IsoMapRenderer(
+            _session,
+            GraphicsTables.Load(_session.Installation),
+            new AtlasLibrary(_session.Installation))
+        { Rotation = rotation };
+        foreach (var (r, c) in new[] { (59, 59), (59, 60), (60, 59), (60, 60) })
+        {
+            _session.RuntimeGrids[0].SetValue(r, c, 3); // all four corners raised: lifted in every view
+        }
+
+        Assert.Equal((60, 61), renderer.ViewToMap(renderer.MapToView(60, 61).Row, renderer.MapToView(60, 61).Col));
+        Assert.Equal((12, 200), renderer.ViewVertexToMap(renderer.MapVertexToView(12, 200).Row, renderer.MapVertexToView(12, 200).Col));
+        Assert.Equal(3, renderer.Lift(60, 60));
+        var (x, y) = renderer.MapCellToWorld(60, 60);
+        Assert.Equal((60, 60), renderer.PickCell(x + 32, y + 16 - 27));
+
+        // The next map row lies half a tile to the right in the views 0 and 1, to the left in 2 and 3.
+        var (nx, _) = renderer.MapCellToWorld(61, 60);
+        Assert.Equal(rotation < 2 ? 32 : -32, nx - x);
+    }
+
     [Fact]
     public void Roads_autotile_from_their_neighbours_and_revert_on_removal()
     {

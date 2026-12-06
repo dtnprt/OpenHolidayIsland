@@ -88,6 +88,71 @@ public sealed class GraphicsTables
         GroundRanges = groundRanges;
         RoadSprites = roadSprites;
         RiverSprites = riverSprites;
+        ViewShapes = Identity(ShapesPerGroundType);
+        ViewRoads = Identity(roadSprites.Count);
+        ViewRivers = Identity(riverSprites.Count);
+    }
+
+    /// <summary>
+    /// Slope shape seen in each of the four views (<c>DARSTELL.DAT</c> "AnsichtFormkorrektur"):
+    /// index = view * 19 + shape.
+    /// </summary>
+    public IReadOnlyList<int> ViewShapes { get; private set; }
+
+    /// <summary>Road piece (map value - 10) seen in each view ("AnsichtStrassenkorrektur"): index = view * 45 + piece.</summary>
+    public IReadOnlyList<int> ViewRoads { get; private set; }
+
+    /// <summary>River piece (map value - 55) seen in each view ("AnsichtFlusskorrektur"): index = view * 40 + piece.</summary>
+    public IReadOnlyList<int> ViewRivers { get; private set; }
+
+    /// <summary>A shape, road or river piece of the map as it looks in a view (0..3).</summary>
+    public static int InView(IReadOnlyList<int> table, int count, int view, int value) =>
+        value >= 0 && value < count && ((view & 3) * count) + value < table.Count ? table[((view & 3) * count) + value] : value;
+
+    private static int[] Identity(int count) => Enumerable.Range(0, Views * count).Select(i => i % count).ToArray();
+
+    private const int Views = 4;
+
+    // DARSTELL.DAT holds the tables as Delphi source: "Name:array[...] of Byte=" followed by the numbers.
+    private static int[]? ReadViewTable(string text, string name, int count)
+    {
+        var at = text.IndexOf(name + ":", StringComparison.Ordinal);
+        var start = at < 0 ? -1 : text.IndexOf('=', at);
+        if (start < 0)
+        {
+            return null;
+        }
+
+        var values = new List<int>(count);
+        foreach (var token in text[(start + 1)..].Split((char[])[' ', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (values.Count == count || !int.TryParse(token, out var value))
+            {
+                break;
+            }
+
+            values.Add(value);
+        }
+
+        return values.Count == count && values.All(v => v >= 0 && v < count / Views) ? values.ToArray() : null;
+    }
+
+    private void LoadViews(GameDataInstallation installation)
+    {
+        if (!installation.TryOpenDataFile("DARSTELL.DAT", out var stream) || stream is null)
+        {
+            return;
+        }
+
+        string text;
+        using (var reader = new StreamReader(stream, LegacyTextEncodings.Windows1252))
+        {
+            text = reader.ReadToEnd();
+        }
+
+        ViewShapes = ReadViewTable(text, "AnsichtFormkorrektur", Views * ShapesPerGroundType) ?? ViewShapes;
+        ViewRoads = ReadViewTable(text, "AnsichtStrassenkorrektur", Views * RoadSprites.Count) ?? ViewRoads;
+        ViewRivers = ReadViewTable(text, "AnsichtFlusskorrektur", Views * RiverSprites.Count) ?? ViewRivers;
     }
 
     /// <summary>The pictures of the moving figures (ANIMDAT1.DAT), index = frame number of a figure.</summary>
@@ -169,7 +234,9 @@ public sealed class GraphicsTables
             frames = []; // a data set without figures still plays
         }
 
-        return new GraphicsTables(hausPos, hausNr, groundPos, groundNr, roads, rivers, frames);
+        var tables = new GraphicsTables(hausPos, hausNr, groundPos, groundNr, roads, rivers, frames);
+        tables.LoadViews(installation);
+        return tables;
     }
 
     private static string? StripIndexPrefix(string? annotation)

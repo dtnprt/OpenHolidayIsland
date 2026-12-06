@@ -958,6 +958,12 @@ public sealed partial class GameUi
             case UiKey.ZoomReset:
                 Main?.SetZoom(MapEnlargement);
                 break;
+            case UiKey.RotateLeft:
+                Main?.Rotate(-1);
+                break;
+            case UiKey.RotateRight:
+                Main?.Rotate(1);
+                break;
             case UiKey.Save:
                 SaveGame("Schnellspeicher");
                 break;
@@ -1078,7 +1084,7 @@ public sealed partial class GameUi
             _figureTimer -= FigureInterval;
             if (Main is { } view)
             {
-                State.FigureFocus = IsoMapRenderer.WorldToCell(view.CenterX, view.CenterY);
+                State.FigureFocus = view.CenterCell;
             }
 
             State.AnimateFigures();

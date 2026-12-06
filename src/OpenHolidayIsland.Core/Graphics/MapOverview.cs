@@ -48,7 +48,8 @@ public static class MapOverview
     public static RgbaImage RenderMinimap(
         GameSession session,
         MinimapMode mode = MinimapMode.Owner,
-        Func<int, int, (byte R, byte G, byte B)?>? utilisation = null)
+        Func<int, int, (byte R, byte G, byte B)?>? utilisation = null,
+        int rotation = 0)
     {
         ArgumentNullException.ThrowIfNull(session);
         var image = new RgbaImage(MinimapWidth, MinimapHeight);
@@ -105,7 +106,13 @@ public static class MapOverview
                         break;
                 }
 
-                Plot(image, r, c, colour);
+                var (vr, vc) = (r, c);
+                for (var turn = rotation & 3; turn > 0; turn--)
+                {
+                    (vr, vc) = (vc, LegacyMapGrid.StorageSideLength - 1 - vr); // as the main view turns
+                }
+
+                Plot(image, vr, vc, colour);
             }
         }
 

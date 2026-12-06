@@ -14,6 +14,8 @@ public sealed partial class OverviewWindow : UiWindow
     private RgbaImage? _map;
     private object? _mapState;
     private DateOnly _mapDate;
+
+    private int _mapRotation;
     private int _scrollX;
     private int _scrollY;
     private bool _follow = true;
@@ -143,12 +145,14 @@ public sealed partial class OverviewWindow : UiWindow
             state.MapChanged += () => _map = null;
         }
 
-        if (_map is not null && _mapDate.Month == state.Date.Month)
+        var rotation = Ui.Main?.Rotation ?? 0;
+        if (_map is not null && _mapDate.Month == state.Date.Month && _mapRotation == rotation)
         {
             return;
         }
 
         _mapDate = state.Date;
+        _mapRotation = rotation;
         var swatches = Ui.Assets.Image("MENUAUS");
         _map = MapOverview.RenderMinimap(state.Session, Mode, (r, c) =>
         {
@@ -159,7 +163,7 @@ public sealed partial class OverviewWindow : UiWindow
 
             var colour = MainWindow.UtilisationColor(swatches, building.Utilisation);
             return (colour.R, colour.G, colour.B);
-        });
+        }, rotation);
     }
 
     private void PaintScrollBars(UiCanvas canvas)

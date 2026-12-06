@@ -243,7 +243,7 @@ public sealed partial class BuildWindow
 
     private RgbaImage Picture(GameState state, int type, double scale, int width, int height)
     {
-        if (_pictures.TryGetValue(type, out var cached) && cached.Width == UiCanvas.ToPixels(width, scale))
+        if (_pictures.TryGetValue(type + (1000 * (Ui.Renderer?.Rotation ?? 0)), out var cached) && cached.Width == UiCanvas.ToPixels(width, scale))
         {
             return cached;
         }
@@ -261,7 +261,7 @@ public sealed partial class BuildWindow
             Fit(whole, picture, scale);
         }
 
-        _pictures[type] = picture;
+        _pictures[type + (1000 * (Ui.Renderer?.Rotation ?? 0))] = picture;
         return picture;
     }
 
