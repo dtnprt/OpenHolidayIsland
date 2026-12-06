@@ -145,9 +145,12 @@ public sealed partial class MainWindow
             figures.Add(("Ziel", $"{percent} %", percent >= 100 ? Theme.Good : Theme.Text, () => Ui.Open(() => new MessageWindow(Ui)).Show(_state.Goal.Title, _state.Goal.Description)));
         }
 
-        if (_state.Constructions.Count > 0)
+        // The list holds the sites of the computer players as well.
+        var owners = _state.Session.RuntimeGrids[5];
+        var sites = _state.Constructions.Count(c => owners.GetValue(c.Row, c.Col) == GameState.PlayerOwner);
+        if (sites > 0)
         {
-            figures.Add(("Baustellen", GameUi.Number(_state.Constructions.Count), Theme.Warn, null));
+            figures.Add(("Baustellen", GameUi.Number(sites), Theme.Warn, null));
         }
 
         var widths = figures.Select(f => Math.Max(Type.Measure(f.Label, FontFace.Small), Type.Measure(f.Value, FontFace.Strong)) + 22).ToList();
