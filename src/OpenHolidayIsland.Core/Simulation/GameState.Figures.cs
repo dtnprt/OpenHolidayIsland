@@ -117,6 +117,9 @@ public sealed partial class GameState
                 case FigureKind.OilSlick1 or FigureKind.OilSlick2 or FigureKind.OilSlick3:
                     figure.Frame = ((figure.Kind - FigureKind.OilSlick1) * 3) + OilFirstFrame + (figure.Age / 10 % 3);
                     break;
+                default:
+                    AnimateActivity(figure);
+                    break;
             }
         }
 
@@ -124,6 +127,8 @@ public sealed partial class GameState
         {
             AddPlane();
         }
+
+        RunActivities();
 
         if (_figureRandom.Next(40) == 0)
         {

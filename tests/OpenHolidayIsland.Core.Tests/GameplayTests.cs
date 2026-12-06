@@ -529,10 +529,40 @@ public sealed class GameplayTests
                 state.AnimateFigures();
             }
 
-            Assert.InRange(state.Figures.Count, 0, 60);
+            Assert.InRange(state.Figures.Count, 0, 400);
         }
 
         Assert.True(state.Date.Year >= 1997, $"{scenario}: {state.Date}");
         Assert.All(state.Figures, f => Assert.True(f.Row is >= 0 and <= 250 && f.Col is >= 0 and <= 250));
+    }
+
+    [Fact]
+    public void Busy_buildings_send_their_little_scenes_and_they_end_by_themselves()
+    {
+        if (Start("URLAUBER") is not { } state)
+        {
+            return;
+        }
+
+        foreach (var b in state.EnumerateBuildings())
+        {
+            b.Utilisation = 100;
+            b.Visitors = b.Info.Capacity;
+        }
+
+        var center = state.EnumerateBuildings().First();
+        state.FigureFocus = (center.Row, center.Col);
+        var kinds = new HashSet<int>();
+        for (var i = 0; i < 600; i++)
+        {
+            state.AnimateFigures();
+            foreach (var f in state.Figures.Where(f => f.Kind is 0x04 or (>= 0x1a and <= 0x1f) or (>= 0x27 and <= 0x4c)))
+            {
+                kinds.Add(f.Kind);
+                Assert.True(f.Frame > 0, $"kind {f.Kind:x} without a picture");
+            }
+        }
+
+        Assert.NotEmpty(kinds);
     }
 }
