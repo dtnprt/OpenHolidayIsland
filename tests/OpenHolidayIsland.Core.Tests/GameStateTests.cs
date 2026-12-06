@@ -46,6 +46,8 @@ public sealed class GameStateTests : IDisposable
                 50 => "    0     0     1   100    50    10     0     2     0   100 Pier\r\n",
                 51 => "    0     0     1   150    50     2     0     2     0   100 Kiosk\r\n",
                 52 => "    0     0     1    20    50     0     0     2     0   100 Haus\r\n",
+                12 => "    0     0     1     0     0    -1     0     2     0   106 Palme\r\n",
+                31 => "    1     1     0     0     0    -1     0     2     0    90 Baustelle\r\n",
                 _ => "    0     0     1    10     1     0     0     2     0   100 Zelt\r\n",
             });
             hausPrei.Append(type switch
@@ -105,6 +107,32 @@ public sealed class GameStateTests : IDisposable
         Assert.Equal(2, _session.RuntimeGrids[4].GetValue(10, 21));
         Assert.Equal(3, _session.RuntimeGrids[4].GetValue(11, 21));
         Assert.Equal(1, _state.CountBuildings()[1]);
+    }
+
+    [Fact]
+    public void Construction_sites_lower_the_location_until_the_building_stands_and_palms_raise_it()
+    {
+        for (var row = 0; row < 60; row += 2)
+        {
+            for (var col = 0; col < 60; col += 2)
+            {
+                _state.Location.Set(row, col, LocationMap.Neutral); // the test map comes without a location map
+            }
+        }
+
+        var before = _state.Location.At(10, 20);
+        _state.Build(1, 10, 20);
+        var during = _state.Location.At(10, 20);
+        Assert.True(during < before, $"{during} < {before}");
+        _state.AdvanceDay();
+        _state.AdvanceDay();
+        Assert.True(_state.Location.At(10, 20) > during);
+
+        var empty = _state.Location.At(40, 40);
+        Assert.Equal(BuildResult.Ok, _state.Build(GameRules.PalmType, 40, 40));
+        Assert.True(_state.Location.At(40, 40) > empty);
+        Assert.True(_state.Demolish(40, 40));
+        Assert.InRange(_state.Location.At(40, 40), empty - 1, empty + 1);
     }
 
     [Fact]

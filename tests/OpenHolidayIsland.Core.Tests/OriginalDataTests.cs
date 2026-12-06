@@ -162,6 +162,11 @@ public sealed class OriginalDataTests
 
             Assert.Contains(17, ui.State.UnlockedTypes); // the villa appears after about a year
             Assert.Contains(17, ui.State.BuildMenuTypes(0));
+            if (!news.Any(n => n.Offer == NewsOffer.Auction))
+            {
+                Assert.True(ui.State.DebugOpenAuction(10)); // whether an auction falls in these days is chance
+            }
+
             foreach (var item in news)
             {
                 Assert.NotEmpty(ui.NewsText(item));

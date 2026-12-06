@@ -526,6 +526,27 @@ public sealed partial class GameState
         {
             Location.Influence(row + (info.Rows / 2), col + (info.Cols / 2), info.LocationEffect, remove: true);
         }
+        else if (info.IsScenery)
+        {
+            SceneryEffect(info, row, col, remove: true);
+        }
+    }
+
+    private void CellEffect(int type, int row, int col, bool remove)
+    {
+        if (type is GameRules.PalmType or GameRules.ConstructionSiteType && Rules.Get(type) is { } info)
+        {
+            Location.Influence(row, col, info.LocationEffect, remove);
+        }
+    }
+
+    /// <summary>Finished scenery acts on the location of its island like any building (1078:0EDA).</summary>
+    private void SceneryEffect(BuildingInfo info, int row, int col, bool remove)
+    {
+        if (info.Type is not (GameRules.PalmType or GameRules.ConstructionSiteType) && Islands.At(row, col) >= 0)
+        {
+            Location.Influence(row + (info.Rows / 2), col + (info.Cols / 2), info.LocationEffect, remove);
+        }
     }
 
     /// <summary>Missing condition times "Renovierungskosten" times the price, in thousandths (1008:0660).</summary>
@@ -776,6 +797,7 @@ public sealed partial class GameState
 
         if (info.IsScenery || info.Type == GameRules.PalmType)
         {
+            SceneryEffect(info, row, col, remove: false);
             return null;
         }
 
@@ -791,6 +813,14 @@ public sealed partial class GameState
 
     private void SetCell(int row, int col, int type, int variant)
     {
+        int old = _session.RuntimeGrids[BuildingLayer].GetValue(row, col);
+        if (old != type)
+        {
+            // Palms and construction sites act on the location cell by cell (1010:129E, 1078:1B5E, 1078:0EDA)
+            CellEffect(old, row, col, remove: true);
+            CellEffect(type, row, col, remove: false);
+        }
+
         _session.RuntimeGrids[BuildingLayer].SetValue(row, col, (byte)type);
         _session.RuntimeGrids[VariantLayer].SetValue(row, col, (byte)variant);
     }
