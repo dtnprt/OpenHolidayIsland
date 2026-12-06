@@ -53,7 +53,8 @@ public sealed class GameAudio
     /// Follows the settings; an empty file name stops the music. <paramref name="soundFont"/> is the bank to play
     /// it with, null for the own synthesizer.
     /// </summary>
-    public void Update(UiSettings settings, string musicFile, string? soundFont = null)
+    /// <param name="once">The tune plays once and then stays silent (the end of the game), instead of looping.</param>
+    public void Update(UiSettings settings, string musicFile, string? soundFont = null, bool once = false)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(musicFile);
@@ -71,7 +72,7 @@ public sealed class GameAudio
         else if (wanted != _playing && _rendering is null)
         {
             _preparing = wanted;
-            _rendering = Task.Run(() => Prepare(musicFile, soundFont));
+            _rendering = Task.Run(() => Prepare(musicFile, soundFont, once));
         }
 
         if (_rendering is { IsCompleted: true } done)
@@ -90,24 +91,24 @@ public sealed class GameAudio
                 }
                 else
                 {
-                    _mixer.PlayMusic(ready.Audio);
+                    _mixer.PlayMusic(ready.Audio, !ready.Once);
                 }
             }
         }
     }
 
-    private Music? Prepare(string musicFile, string? soundFont)
+    private Music? Prepare(string musicFile, string? soundFont, bool once)
     {
-        if (soundFont is not null && WithBank(musicFile, soundFont) is { } stream)
+        if (soundFont is not null && WithBank(musicFile, soundFont, once) is { } stream)
         {
-            return new Music(null, stream);
+            return new Music(null, stream, once);
         }
 
-        return Load($"MUSIK/{musicFile}", s => MidiSynthesizer.Render(s)) is { } audio ? new Music(audio, null) : null;
+        return Load($"MUSIK/{musicFile}", s => MidiSynthesizer.Render(s)) is { } audio ? new Music(audio, null, once) : null;
     }
 
     // A bank that cannot be read leaves the music to the own synthesizer.
-    private SoundFontMusic? WithBank(string musicFile, string soundFont)
+    private SoundFontMusic? WithBank(string musicFile, string soundFont, bool once)
     {
         try
         {
@@ -117,7 +118,7 @@ public sealed class GameAudio
             }
 
             using var midi = _installation.Files.OpenRead($"{_installation.RootPrefix}MUSIK/{musicFile}");
-            return new SoundFontMusic(_bank.Value.Bank, midi, _mixer.SampleRate);
+            return new SoundFontMusic(_bank.Value.Bank, midi, _mixer.SampleRate, !once);
         }
         catch (Exception ex)
         {
@@ -141,5 +142,5 @@ public sealed class GameAudio
         }
     }
 
-    private sealed record Music(PcmAudio? Audio, IMusicStream? Stream);
+    private sealed record Music(PcmAudio? Audio, IMusicStream? Stream, bool Once);
 }

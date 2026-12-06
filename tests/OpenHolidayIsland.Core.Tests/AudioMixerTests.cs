@@ -94,6 +94,15 @@ public sealed class AudioMixerTests
     }
 
     [Fact]
+    public void The_tune_of_the_end_plays_once()
+    {
+        var mixer = new AudioMixer(1000);
+        mixer.PlayMusic(Mono(1000, 5, 6), loop: false);
+
+        Assert.Equal(new short[] { 5, 5, 6, 6, 0, 0, 0, 0 }, Read(mixer, 4));
+    }
+
+    [Fact]
     public void Film_sound_is_reported_until_it_ends()
     {
         var mixer = new AudioMixer(1000);

@@ -163,6 +163,12 @@ public sealed partial class GameUi
             ? _endMusic
             : OptionsWindow.Tracks[Math.Clamp(Settings.MusicTrack, 0, OptionsWindow.Tracks.Count - 1)].File;
 
+    /// <summary>
+    /// The tune of the end of the game plays once (the original turns its sequence of tracks off for the final
+    /// form and does not repeat the tune); the music of the game loops.
+    /// </summary>
+    public bool MusicOnce => _endMusic.Length > 0;
+
     public void Invalidate() => Dirty = true;
 
     public void PlaySound(string name)

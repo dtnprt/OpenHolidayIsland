@@ -23,12 +23,12 @@ public sealed class SoundFontMusic : IMusicStream
     private float[] _left = [];
     private float[] _right = [];
 
-    public SoundFontMusic(SoundFont bank, Stream midi, int sampleRate)
+    public SoundFontMusic(SoundFont bank, Stream midi, int sampleRate, bool loop = true)
     {
         ArgumentNullException.ThrowIfNull(bank);
         ArgumentNullException.ThrowIfNull(midi);
         _sequencer = new MidiFileSequencer(new Synthesizer(bank, sampleRate));
-        _sequencer.Play(new MidiFile(midi), loop: true);
+        _sequencer.Play(new MidiFile(midi), loop);
     }
 
     public void Read(Span<float> stereo)

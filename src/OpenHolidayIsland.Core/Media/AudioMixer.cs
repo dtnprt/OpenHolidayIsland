@@ -61,12 +61,12 @@ public sealed class AudioMixer
         }
     }
 
-    /// <summary>Starts looping music; null stops it.</summary>
-    public void PlayMusic(PcmAudio? audio)
+    /// <summary>Starts music, looping unless <paramref name="loop"/> is false; null stops it.</summary>
+    public void PlayMusic(PcmAudio? audio, bool loop = true)
     {
         lock (_lock)
         {
-            _music = new Voice(audio, true);
+            _music = new Voice(audio, loop);
             _stream = null;
         }
     }
