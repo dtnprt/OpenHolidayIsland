@@ -5,6 +5,21 @@
 Neuimplementierung der Engine von **Holiday Island** (1996). OpenHolidayIsland liest die Originaldaten einer
 lokalen Installation (Grafik, Tabellen, Texte, Szenarien, Ton) und stellt die Oberfläche im Original-Look dar.
 
+<p align="center"><img src="docs/screenshots/hero.png" alt="Eine Ferieninsel in der modernen Oberfläche" width="900"></p>
+
+## Bilder
+
+| | |
+|---|---|
+| <img src="docs/screenshots/build.png" alt="Baumenü"> | <img src="docs/screenshots/finance.png" alt="Finanzen"> |
+| Baumenü mit Vorschau, Preis und Kapazität | Finanzen: Werbung, Renovierung, Versicherung, Kredit |
+| <img src="docs/screenshots/overview.png" alt="Übersichtskarte"> | <img src="docs/screenshots/original.png" alt="Original-Look"> |
+| Übersichtskarte mit Besitzern, Lage, Natur und Auslastung | Die Oberfläche im Original-Look |
+| <img src="docs/screenshots/options-original.png" alt="Optionen im Original-Look"> | <img src="docs/screenshots/english.png" alt="Englische Fassung"> |
+| Optionen des Originals, dazu der Schalter zur modernen Oberfläche | Läuft auch mit den Daten der englischen Fassung |
+
+Alle Bilder zeigen die Grafik einer eigenen Installation des Originalspiels; das Repository enthält keine Spieldaten.
+
 ## Voraussetzungen
 
 - Eine Kopie der Originaldaten (Ordner mit `DATA`, `GRAFIK`, `TEXTE`, `SZENARIO`, `SOUND`, `MUSIK`, …),
