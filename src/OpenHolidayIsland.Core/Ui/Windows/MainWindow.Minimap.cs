@@ -28,16 +28,22 @@ public sealed partial class MainWindow
     {
         var free = FreeArea(Ui);
         var zoomLeft = Ui.Settings.Toolbar == ToolbarSide.Right ? free.Right - 38 : Width - 44;
-        if (!Ui.Settings.Minimap)
+        var panel = new UiRect(zoomLeft - MinimapWidth - 16 - 6, free.Bottom - MinimapHeight - 16 - 6, MinimapWidth + 16, MinimapHeight + 16);
+        var pin = new UiRect(panel.Right - PinSize - 2, panel.Bottom - PinSize - 2, PinSize, PinSize);
+        var folded = !Ui.Settings.Minimap;
+        if (folded)
         {
-            // folded: only the pin, at the lower right corner of the place
-            var tab = new UiRect(zoomLeft - PinSize - 4 - 6, free.Bottom - PinSize - 4 - 6, PinSize + 4, PinSize + 4);
-            Hud(canvas, tab);
-            Pin(canvas, new UiRect(tab.X + 2, tab.Y + 2, PinSize, PinSize), pinned: false, ToggleMinimap, "Minikarte zeigen (N)");
-            return;
+            // Folded only the pin is left, at the lower right corner; the pointer on it opens the map until it leaves.
+            var tab = new UiRect(pin.X - 2, pin.Y - 2, PinSize + 4, PinSize + 4);
+            _minimapPeek = Peek(tab, panel, _minimapPeek);
+            if (!_minimapPeek)
+            {
+                Hud(canvas, tab);
+                Pin(canvas, pin, pinned: false, ToggleMinimap, "Minikarte anheften (N)");
+                return;
+            }
         }
 
-        var panel = new UiRect(zoomLeft - MinimapWidth - 16 - 6, free.Bottom - MinimapHeight - 16 - 6, MinimapWidth + 16, MinimapHeight + 16);
         if (panel.X < free.X + 8 || panel.Y < free.Y + 8)
         {
             return; // no room on a small screen
@@ -64,11 +70,14 @@ public sealed partial class MainWindow
                 Math.Clamp(y - area.Y, 0, area.Height) * MinimapReduction * OverviewScale),
             help: "Minikarte: klicken oder ziehen (N blendet sie aus)",
             sound: null);
-        Pin(canvas, new UiRect(panel.X + 2, panel.Y + 2, PinSize, PinSize), pinned: true, ToggleMinimap, "Minikarte ausblenden (N)");
+        Pin(canvas, pin, pinned: !folded, ToggleMinimap, folded ? "Minikarte anheften (N)" : "Minikarte ausblenden (N)");
     }
+
+    private bool _minimapPeek;
 
     private void ToggleMinimap()
     {
+        _minimapPeek = false;
         Ui.Settings.Minimap = !Ui.Settings.Minimap;
         Ui.SaveSettings();
     }

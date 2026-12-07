@@ -425,6 +425,13 @@ public sealed partial class MainWindow
     private const int PinSize = 22;
 
     /// <summary>
+    /// Whether a folded panel is open for a look: the pointer on its pin opens it, and it stays open while the pointer
+    /// is on the panel. Fingers have no pointer resting there; they tap the pin.
+    /// </summary>
+    private bool Peek(UiRect tab, UiRect panel, bool open) =>
+        !Ui.TouchMode && (tab.Contains(Ui.MouseX, Ui.MouseY) || (open && panel.Contains(Ui.MouseX, Ui.MouseY)));
+
+    /// <summary>
     /// A small pin that folds a panel away or brings it back: standing upright while the panel is shown, lying on
     /// its side when it is folded.
     /// </summary>

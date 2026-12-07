@@ -35,8 +35,11 @@ public sealed partial class MainWindow
     private (DateOnly Date, long Money, int Buildings)? _problemKey;
     private IReadOnlyList<Problem> _problems = [];
 
+    private bool _layersPeek;
+
     private void ToggleLayerBar()
     {
+        _layersPeek = false;
         Ui.Settings.LayerBar = !Ui.Settings.LayerBar;
         Ui.SaveSettings();
     }
@@ -147,31 +150,39 @@ public sealed partial class MainWindow
     private void PaintLayerBar(UiCanvas canvas)
     {
         const int segment = 78;
+        const int indent = PinSize + 4; // the pin sits at the lower left corner, folded or not
         var free = FreeArea(Ui);
-        if (!Ui.Settings.LayerBar)
+        var legend = Layer != MapLayer.None;
+        var panel = new UiRect(free.X + 8, free.Bottom - (legend ? 76 : 46) - 6, indent + 12 + (Layers.Length * (segment + 2)), legend ? 76 : 46);
+        var pin = new UiRect(panel.X + 2, panel.Bottom - PinSize - 2, PinSize, PinSize);
+        var folded = !Ui.Settings.LayerBar;
+        if (folded)
         {
+            // Folded only the pin and the name of a chosen layer are left; the pointer on them opens the switch.
             var name = Layer == MapLayer.None ? null : Layers.First(l => l.Layer == Layer).Name;
-            var tab = new UiRect(free.X + 8, free.Bottom - PinSize - 4 - 6, PinSize + 4 + (name is null ? 0 : Type.Measure(name, FontFace.Small) + 10), PinSize + 4);
-            Hud(canvas, tab);
-            _layerBar = tab;
-            Pin(canvas, new UiRect(tab.X + 2, tab.Y + 2, PinSize, PinSize), pinned: false, ToggleLayerBar, "Farbebenen zeigen");
-            if (name is not null)
+            var tab = new UiRect(panel.X, pin.Y - 2, PinSize + 4 + (name is null ? 0 : Type.Measure(name, FontFace.Small) + 10), PinSize + 4);
+            _layersPeek = Peek(tab, panel, _layersPeek);
+            if (!_layersPeek)
             {
-                Type.Draw(canvas, name, tab.X + PinSize + 6, tab.Y + 7, Theme.Text, FontFace.Small);
-            }
+                Hud(canvas, tab);
+                _layerBar = tab;
+                Pin(canvas, pin, pinned: false, ToggleLayerBar, "Farbebenen anheften");
+                if (name is not null)
+                {
+                    Type.Draw(canvas, name, tab.X + PinSize + 6, tab.Y + 7, Theme.Text, FontFace.Small);
+                }
 
-            return;
+                return;
+            }
         }
 
-        var legend = Layer != MapLayer.None;
-        var panel = new UiRect(free.X + 8, free.Bottom - (legend ? 76 : 46) - 6, 12 + (Layers.Length * (segment + 2)) + PinSize + 2, legend ? 76 : 46);
         Hud(canvas, panel);
         _layerBar = panel;
-        Pin(canvas, new UiRect(panel.Right - PinSize - 4, panel.Y + 4, PinSize, PinSize), pinned: true, ToggleLayerBar, "Farbebenen ausblenden");
+        Pin(canvas, pin, pinned: !folded, ToggleLayerBar, folded ? "Farbebenen anheften" : "Farbebenen ausblenden");
         for (var i = 0; i < Layers.Length; i++)
         {
             var (layer, name, help) = Layers[i];
-            var rect = new UiRect(panel.X + 6 + (i * (segment + 2)), panel.Y + 8, segment, 30);
+            var rect = new UiRect(panel.X + indent + 6 + (i * (segment + 2)), panel.Y + 8, segment, 30);
             ModernButton(canvas, rect, name, () => Layer = layer, Layer == layer, flat: Layer != layer, help: $"{help} (L)");
         }
 
@@ -187,9 +198,9 @@ public sealed partial class MainWindow
             MapLayer.Connection => ("keine Straße", "an der Straße"),
             _ => ("schlecht", "gut"),
         };
-        var left = Type.Measure(low, FontFace.Small) + 20;
+        var left = indent + Type.Measure(low, FontFace.Small) + 20;
         var right = Type.Measure(high, FontFace.Small) + 20;
-        var bar = new UiRect(panel.X + left, panel.Y + 50, panel.Width - PinSize - 2 - left - right, 10);
+        var bar = new UiRect(panel.X + left, panel.Y + 50, panel.Width - left - right, 10);
         for (var x = 0; x < bar.Width; x++)
         {
             canvas.Round(new UiRect(bar.X + x, bar.Y, 1, bar.Height), 0, LayerColor(x * 100 / Math.Max(1, bar.Width - 1)));
