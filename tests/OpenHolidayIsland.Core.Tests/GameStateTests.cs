@@ -837,4 +837,33 @@ public sealed class GameStateTests : IDisposable
         bytes.AsSpan(gridOffset + (3 * gridSize), gridSize).Fill(16);   // flat
         return bytes;
     }
+
+    [Fact]
+    public void Guest_reasons_name_what_keeps_guests_away()
+    {
+        Assert.Equal(BuildResult.Ok, _state.Build(52, 50, 50));
+        var house = _state.BuildingAt(50, 50)!;
+        Assert.True(house.Info.IsLodging);
+        for (var day = 0; day < 40; day++)
+        {
+            _state.AdvanceDay();
+        }
+
+        // no airport and no harbour: nobody can come
+        var reasons = _state.GuestReasons(house);
+        Assert.Contains(reasons, r => r.Factor == GuestFactor.Transport && r.Lost > 0);
+        Assert.True(reasons.Zip(reasons.Skip(1)).All(p => p.First.Lost >= p.Second.Lost));
+
+        // a rent far above the stars costs guests
+        var before = reasons.FirstOrDefault(r => r.Factor == GuestFactor.Price)?.Lost ?? 0;
+        house.Charge = house.DefaultCharge * 4;
+        for (var day = 0; day < 31; day++)
+        {
+            _state.AdvanceDay();
+        }
+
+        var price = _state.GuestReasons(house).Single(r => r.Factor == GuestFactor.Price).Lost;
+        Assert.True(price > before);
+        Assert.True(price <= 100);
+    }
 }
