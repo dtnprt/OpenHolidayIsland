@@ -105,6 +105,26 @@ public sealed class UiSettings
     /// <summary>Where the modern tool buttons sit; the build menu opens next to them.</summary>
     public ToolbarSide Toolbar { get; set; } = ToolbarSide.Top;
 
+    /// <summary>The newest <see cref="Revision"/>; settings made from scratch have it.</summary>
+    public const int CurrentRevision = 1;
+
+    /// <summary>
+    /// Which changes of the defaults the stored settings have been brought up to; a file written before there was one
+    /// counts as 0.
+    /// </summary>
+    public int Revision { get; set; } = CurrentRevision;
+
+    /// <summary>Brings settings read from a file up to the current defaults where the player had not chosen.</summary>
+    public void Upgrade()
+    {
+        if (Revision < 1 && Toolbar == ToolbarSide.Bottom)
+        {
+            Toolbar = ToolbarSide.Top; // bottom was the default until figures, tools and clock shared one bar at the top
+        }
+
+        Revision = CurrentRevision;
+    }
+
     /// <summary>The modern interface shows a small overview map next to the zoom buttons (N).</summary>
     public bool Minimap { get; set; } = true;
 

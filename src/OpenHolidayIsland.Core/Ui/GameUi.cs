@@ -328,7 +328,18 @@ public sealed partial class GameUi
         {
             if (File.Exists(SettingsFile))
             {
-                return JsonSerializer.Deserialize<UiSettings>(File.ReadAllText(SettingsFile)) ?? new UiSettings();
+                var text = File.ReadAllText(SettingsFile);
+                var loaded = JsonSerializer.Deserialize<UiSettings>(text) ?? new UiSettings();
+                using (var document = JsonDocument.Parse(text))
+                {
+                    if (document.RootElement.ValueKind == JsonValueKind.Object && !document.RootElement.TryGetProperty(nameof(UiSettings.Revision), out _))
+                    {
+                        loaded.Revision = 0; // written before the revisions
+                    }
+                }
+
+                loaded.Upgrade();
+                return loaded;
             }
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
