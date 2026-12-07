@@ -20,6 +20,7 @@ internal static class SdlKeys
         SDL_Keycode.SDLK_1 => HostKey.Digit1,
         SDL_Keycode.SDLK_2 => HostKey.Digit2,
         SDL_Keycode.SDLK_3 => HostKey.Digit3,
+        SDL_Keycode.SDLK_4 => HostKey.Digit4,
         SDL_Keycode.SDLK_PLUS or SDL_Keycode.SDLK_EQUALS or SDL_Keycode.SDLK_KP_PLUS => HostKey.Plus,
         SDL_Keycode.SDLK_MINUS or SDL_Keycode.SDLK_KP_MINUS => HostKey.Minus,
         SDL_Keycode.SDLK_F5 => HostKey.F5,

@@ -21,6 +21,7 @@ public enum UiKey
     Speed1,
     Speed2,
     Speed3,
+    FastForward,
     Save,
     ZoomIn,
     ZoomOut,

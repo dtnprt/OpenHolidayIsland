@@ -34,6 +34,9 @@ public sealed partial class MainWindow
     private static readonly (string Help, double Speed)[] Speeds =
         [("Pause (Leertaste)", -1), ("Langsam (1)", 0.4), ("Normal (2)", 0.65), ("Schnell (3)", 0.95)];
 
+    // Speed buttons and the button for fast forward to the next event.
+    private const int ClockButtons = 5;
+
     private readonly List<UiRect> _hud = [];
     private ButtonIcons? _icons;
 
@@ -78,7 +81,7 @@ public sealed partial class MainWindow
 
     private int PaintClock(UiCanvas canvas)
     {
-        const int width = 262;
+        const int width = 291;
         var panel = new UiRect(Width - width - 8, FiguresTop, width, 46);
         Hud(canvas, panel);
         var date = Ui.FormatDate(_state.Date);
@@ -88,7 +91,7 @@ public sealed partial class MainWindow
         {
             var (help, speed) = Speeds[i];
             var active = speed < 0 ? Ui.Paused : !Ui.Paused && Math.Abs(Ui.Settings.GameSpeed - speed) < 0.1;
-            var rect = new UiRect(panel.Right - 8 - ((Speeds.Length - i) * 29), panel.Y + 9, 28, 28);
+            var rect = new UiRect(panel.Right - 8 - ((ClockButtons - i) * 29), panel.Y + 9, 28, 28);
             ModernButton(canvas, rect, string.Empty, () => Ui.SetSpeed(speed), active, help: help);
             if (i == 0)
             {
@@ -104,6 +107,12 @@ public sealed partial class MainWindow
                 }
             }
         }
+
+        // to the next event: a triangle against a bar
+        var skip = new UiRect(panel.Right - 8 - 29, panel.Y + 9, 28, 28);
+        ModernButton(canvas, skip, string.Empty, Ui.FastForward, Ui.FastForwarding, help: "Bis zum nächsten Ereignis (4)");
+        Triangle(canvas, skip.X + 9, skip.Y + 9, 6, 10);
+        canvas.Round(new UiRect(skip.X + 16, skip.Y + 9, 2, 10), 1, Theme.White);
 
         return panel.X;
     }

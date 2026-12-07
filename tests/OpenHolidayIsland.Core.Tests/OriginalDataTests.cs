@@ -1067,4 +1067,57 @@ public sealed class OriginalDataTests
             }
         }
     }
+
+    [Fact]
+    public void Fast_forward_runs_until_the_next_news()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var saves = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        try
+        {
+            var ui = new GameUi(root, saves);
+            ui.StartScenario(ui.Installation.EnumerateScenarios()[0]);
+            ui.Settings.Modern = true;
+            var start = ui.State!.Date;
+            var news = ui.News.Count;
+            Assert.Equal(UiKey.FastForward, KeyboardInput.Map(HostKey.Digit4, typing: false));
+            foreach (var window in ui.Windows.Where(w => w.Modal).ToList())
+            {
+                ui.Close(window); // the scenario's introduction
+            }
+
+            ui.KeyDown(UiKey.FastForward);
+            Assert.True(ui.FastForwarding);
+            for (var i = 0; i < 5000 && ui.FastForwarding; i++)
+            {
+                ui.Update(1.0 / 60);
+            }
+
+            Assert.False(ui.FastForwarding);
+            Assert.True(ui.State.Date > start.AddDays(1));
+            Assert.True(ui.News.Count > news || ui.State.Date >= start.AddYears(1) || ui.Windows.Any(w => w.Modal));
+            ui.Render();
+
+            // pressed again it stops
+            foreach (var window in ui.Windows.Where(w => w.Modal).ToList())
+            {
+                ui.Close(window);
+            }
+
+            ui.FastForward();
+            ui.FastForward();
+            Assert.False(ui.FastForwarding);
+        }
+        finally
+        {
+            if (Directory.Exists(saves))
+            {
+                Directory.Delete(saves, true);
+            }
+        }
+    }
 }

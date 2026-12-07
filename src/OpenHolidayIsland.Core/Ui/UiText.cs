@@ -272,6 +272,7 @@ public static partial class UiText
         ("Ziel Weltwunder: Auslastung %", "Wonder goal: occupancy %"), ("Gewichte", "Weights"), ("Klassenmischung: Teiler", "Class mix: divisor"),
         ("Debug", "Debug"), ("Auf", "Up"), ("Shift: 10-fach · nicht gespeichert", "Shift: tenfold · not saved"), ("alt", "old"),
         ("Spielstand wählen", "Choose a saved game"), ("Spielstand des Originals", "Saved game of the original"), ("Keine Angaben", "No details"), ("Karte", "Map"),
+        ("Vorspulen bis zum nächsten Ereignis …", "Fast forward to the next event …"), ("Bis zum nächsten Ereignis (4)", "To the next event (4)"),
         ("fehlt", "is missing"), ("fehlen", "are missing"), ("beträgt", "amounts to"), ("NEU", "NEW"),
     ];
 

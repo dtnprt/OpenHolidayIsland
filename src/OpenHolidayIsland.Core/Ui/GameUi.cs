@@ -1107,6 +1107,9 @@ public sealed partial class GameUi
             case UiKey.Speed3:
                 SetSpeed(0.95);
                 break;
+            case UiKey.FastForward when State is not null:
+                FastForward();
+                break;
             case UiKey.ZoomIn:
                 Main?.ZoomBy(1);
                 break;
@@ -1247,6 +1250,13 @@ public sealed partial class GameUi
 
         if (Paused || _windows.Any(w => w.Modal))
         {
+            FastForwarding = false;
+            return;
+        }
+
+        if (FastForwarding)
+        {
+            RunFastForward();
             return;
         }
 
@@ -1270,27 +1280,37 @@ public sealed partial class GameUi
         while (_dayAccumulator >= 1 && _unseen.Count == 0)
         {
             _dayAccumulator -= 1;
-            var before = State.GoalStatus;
-            var year = State.Date.Year;
-            var month = State.Date.Month;
-            State.AdvanceDay();
-            if (State.Date.Year != year && Settings.YearBalance && State.History.Count > 2)
-            {
-                Open<FinanceWindow>(() => new FinanceWindow(this)).Page = FinancePage.Balance;
-            }
-
-            // after the balance, so that the end of the game is told on top of it
-            if (State.GoalStatus != before)
-            {
-                var won = State.GoalStatus == GoalStatus.Won;
-                ShowEnd(State, won);
-                PlayFilm(won ? State.Goal.Scenario?.WinningFilm ?? ScenarioDefinition.StandardFilm : ScenarioDefinition.LostFilm);
-            }
-
-            AutoSaveAfterDay(month);
-
-            Invalidate();
+            StepDay();
         }
+    }
+
+    // One day of the game with what follows from it: the yearly balance, the end of the game, the auto-save.
+    private void StepDay()
+    {
+        if (State is null)
+        {
+            return;
+        }
+
+        var before = State.GoalStatus;
+        var year = State.Date.Year;
+        var month = State.Date.Month;
+        State.AdvanceDay();
+        if (State.Date.Year != year && Settings.YearBalance && State.History.Count > 2)
+        {
+            Open<FinanceWindow>(() => new FinanceWindow(this)).Page = FinancePage.Balance;
+        }
+
+        // after the balance, so that the end of the game is told on top of it
+        if (State.GoalStatus != before)
+        {
+            var won = State.GoalStatus == GoalStatus.Won;
+            ShowEnd(State, won);
+            PlayFilm(won ? State.Goal.Scenario?.WinningFilm ?? ScenarioDefinition.StandardFilm : ScenarioDefinition.LostFilm);
+        }
+
+        AutoSaveAfterDay(month);
+        Invalidate();
     }
 
     public RgbaImage Render()

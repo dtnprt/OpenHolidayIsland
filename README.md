@@ -86,6 +86,7 @@ Start ohne Angaben.
 | Q / E, Kompass unten rechts | Karte drehen |
 | Leertaste | Pause |
 | 1 / 2 / 3 | Spielgeschwindigkeit |
+| 4 | Vorspulen bis zur nächsten Meldung, höchstens ein Jahr (nur moderne Oberfläche) |
 | F / M / G / B / O | Finanzen / Übersichtskarte / Gebäudeübersicht / Baumenü / Optionen |
 | R / X / I | Straße / Abreißen / Information |
 | L | Farbebene wechseln: Auslastung, Zustand, Anschluss, Lage (nur moderne Oberfläche) |
