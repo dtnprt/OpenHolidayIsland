@@ -99,6 +99,9 @@ public sealed class UiSettings
     /// <summary>Where the modern tool buttons sit; the build menu opens next to them.</summary>
     public ToolbarSide Toolbar { get; set; } = ToolbarSide.Bottom;
 
+    /// <summary>The modern interface shows a small overview map next to the zoom buttons (N).</summary>
+    public bool Minimap { get; set; } = true;
+
     /// <summary>The wheel zooms the map and Ctrl + wheel scrolls it, instead of the other way round.</summary>
     public bool WheelZooms { get; set; }
 

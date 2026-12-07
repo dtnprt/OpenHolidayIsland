@@ -61,6 +61,7 @@ public sealed partial class MainWindow
         PaintFigures(canvas, clockLeft - 10);
         PaintDock(canvas);
         PaintZoomButtons(canvas);
+        PaintMinimap(canvas);
         PaintLayerBar(canvas);
         PaintNotices(canvas);
         PaintToast(canvas);

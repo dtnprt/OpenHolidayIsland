@@ -38,6 +38,8 @@ public enum UiKey
     Debug,
     Layer,
     Problems,
+    Minimap,
+    Undo,
 }
 
 /// <summary>A clickable area of a window, rebuilt on every paint.</summary>

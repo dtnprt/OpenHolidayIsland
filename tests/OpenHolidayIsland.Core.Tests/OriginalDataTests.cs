@@ -735,4 +735,52 @@ public sealed class OriginalDataTests
             }
         }
     }
+
+    [Fact]
+    public void Undo_takes_back_a_road_on_the_same_day_and_the_minimap_is_drawn()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var saves = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        try
+        {
+            var ui = new GameUi(root, saves);
+            ui.Settings.Modern = true;
+            ui.StartScenario(ui.Installation.EnumerateScenarios()[0]);
+            var state = ui.State!;
+            var money = state.TotalWorth;
+
+            ui.BeginUndoStep();
+            var cell = Enumerable.Range(20, 200).SelectMany(r => Enumerable.Range(20, 200).Select(c => (r, c)))
+                .First(p => !state.IsRoad(p.r, p.c) && state.BuildRoad(p.r, p.c) == BuildResult.Ok);
+            ui.EndUndoStep();
+            Assert.True(ui.CanUndo);
+
+            Assert.Equal(UiKey.Undo, KeyboardInput.Map(HostKey.Z, typing: false));
+            ui.Undo();
+            Assert.NotSame(state, ui.State);
+            Assert.False(ui.State!.IsRoad(cell.r, cell.c));
+            Assert.Equal(money, ui.State.TotalWorth);
+            Assert.False(ui.CanUndo);
+
+            // a stroke without a change leaves nothing to undo
+            ui.BeginUndoStep();
+            ui.EndUndoStep();
+            Assert.False(ui.CanUndo);
+
+            Assert.True(ui.Settings.Minimap);
+            ui.Render();
+            Assert.Equal(UiKey.Minimap, KeyboardInput.Map(HostKey.N, typing: false));
+        }
+        finally
+        {
+            if (Directory.Exists(saves))
+            {
+                Directory.Delete(saves, true);
+            }
+        }
+    }
 }

@@ -56,6 +56,7 @@ public sealed partial class OptionsWindow
         Switch(canvas, right, 130, "Gratulationen", s.NewsCongratulations, () => s.NewsCongratulations = !s.NewsCongratulations);
 
         Heading(canvas, right, 158, "Sonstiges");
+        Switch(canvas, right + 128, 157, "Minikarte", s.Minimap, () => s.Minimap = !s.Minimap, width: 120);
         Switch(canvas, right, 180, "Jahresbilanz zeigen", s.YearBalance, () => s.YearBalance = !s.YearBalance);
         Switch(canvas, right, 202, "Auktion wartet", s.AuctionWaits, () => s.AuctionWaits = !s.AuctionWaits);
         Switch(canvas, right, 224, "Hilfe an Knöpfen", s.ButtonHelp, () => s.ButtonHelp = !s.ButtonHelp);

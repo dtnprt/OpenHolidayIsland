@@ -531,6 +531,7 @@ public sealed partial class GameUi
     private void Begin(GameState state, GraphicsTables tables)
     {
         ResetWindows();
+        ClearUndo();
         _endMusic = string.Empty;
         End = null;
         State = state;
@@ -1020,6 +1021,13 @@ public sealed partial class GameUi
                 break;
             case UiKey.Problems when Settings.Modern && State is not null:
                 Toggle(() => new ProblemsWindow(this));
+                break;
+            case UiKey.Minimap when Settings.Modern:
+                Settings.Minimap = !Settings.Minimap;
+                SaveSettings();
+                break;
+            case UiKey.Undo when Settings.Modern && State is not null:
+                Undo();
                 break;
         }
 

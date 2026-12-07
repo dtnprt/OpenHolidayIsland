@@ -32,6 +32,7 @@ public enum HostKey
     I,
     L,
     M,
+    N,
     O,
     P,
     Q,
@@ -39,6 +40,7 @@ public enum HostKey
     S,
     W,
     X,
+    Z,
 }
 
 /// <summary>
@@ -87,6 +89,8 @@ public sealed class KeyboardInput
         HostKey.I => UiKey.Info,
         HostKey.L => UiKey.Layer,
         HostKey.P => UiKey.Problems,
+        HostKey.N => UiKey.Minimap,
+        HostKey.Z => UiKey.Undo,
         HostKey.Plus => UiKey.ZoomIn,
         HostKey.Minus => UiKey.ZoomOut,
         HostKey.Digit0 => UiKey.ZoomReset,

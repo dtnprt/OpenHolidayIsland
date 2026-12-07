@@ -165,6 +165,13 @@ public sealed partial class MainWindow : UiWindow
         Ui.Invalidate();
     }
 
+    /// <summary>Puts the view back where it was (after undoing), without the zoom message.</summary>
+    internal void RestoreView(double x, double y, double zoom)
+    {
+        Zoom = Math.Clamp(zoom, ZoomLevels[0], ZoomLevels[^1]);
+        SetCenter(x, y);
+    }
+
     public void SetCenter(double x, double y)
     {
         CenterX = Math.Clamp(x, WorldMinX, WorldMaxX);
@@ -236,6 +243,11 @@ public sealed partial class MainWindow : UiWindow
 
         _lastPainted = cell;
         _painting = Tool is ToolKind.Road or ToolKind.Demolish;
+        if (Tool is ToolKind.Build or ToolKind.Road or ToolKind.Demolish or ToolKind.Raise or ToolKind.Lower)
+        {
+            Ui.BeginUndoStep();
+        }
+
         if (Tool == ToolKind.Road && _state.Session.RuntimeGrids[1].GetValue(cell.Row, cell.Col) is 2 or 3)
         {
             _bridgeStart = cell; // a road that starts on water is a bridge, laid when the button is let go
@@ -248,6 +260,18 @@ public sealed partial class MainWindow : UiWindow
     public void MapReleased()
     {
         _painting = false;
+        try
+        {
+            ReleaseBridge();
+        }
+        finally
+        {
+            Ui.EndUndoStep();
+        }
+    }
+
+    private void ReleaseBridge()
+    {
         if (_bridgeStart is { } start)
         {
             _bridgeStart = null;
