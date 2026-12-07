@@ -13,5 +13,8 @@
   <ItemGroup>
     <PackageReference Include="MeltySynth" Version="2.4.1" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Campsite\Campsite.csproj" />
+  </ItemGroup>
 
 </Project>

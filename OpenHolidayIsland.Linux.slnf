@@ -2,6 +2,7 @@
   "solution": {
     "path": "OpenHolidayIsland.sln",
     "projects": [
+      "src\\Campsite\\Campsite.csproj",
       "src\\OpenHolidayIsland.App\\OpenHolidayIsland.App.csproj",
       "src\\OpenHolidayIsland.Core\\OpenHolidayIsland.Core.csproj",
       "src\\OpenHolidayIsland.Launcher\\OpenHolidayIsland.Launcher.csproj",

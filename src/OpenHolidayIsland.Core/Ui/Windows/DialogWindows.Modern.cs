@@ -87,6 +87,15 @@ public sealed partial class FileWindow
         canvas.Round(new UiRect(12, 326, Width - 24, 1), 0, Theme.White, 26);
         ModernButton(canvas, new UiRect(12, 332, 120, 28), "Neues Spiel", Ui.ShowStartScreen);
         ModernButton(canvas, new UiRect(138, 332, 120, 28), "Beenden", () => Ui.Open(() => new ExitWindow(Ui)));
+
+        // sync with a server (not original); its state beside the button
+        var sync = Ui.Sync;
+        var label = sync.Account is null ? "Abgleich …" : sync.Busy ? "Gleiche ab …" : "Abgleich";
+        ModernButton(canvas, new UiRect(Width - 142, 332, 130, 28), label, () => Ui.Open(() => new SyncWindow(Ui)), help: "Spielstände mit einem Server abgleichen");
+        if (sync.Status.Length > 0)
+        {
+            Type.Draw(canvas, Type.Fit(sync.Status, Width - 420, FontFace.Small), Width - 152, 338, sync.Failed ? Theme.Bad : Theme.Muted, FontFace.Small, TextAlign.Right);
+        }
     }
 
     // The chosen save: its island, date, money and guests.

@@ -46,11 +46,11 @@ public sealed partial class GameUi
             return;
         }
 
-        string FileOf(string save) => Path.Combine(SaveDirectory, save + ".ohsave");
+        string FileOf(string save) => Path.Combine(GamesDirectory, save + ".ohsave");
         try
         {
-            Directory.CreateDirectory(SaveDirectory);
-            var fresh = FileOf(name) + ".neu"; // complete before it replaces anything
+            Directory.CreateDirectory(GamesDirectory);
+            var fresh = FileOf(name) + ".tmp"; // complete before it replaces anything; the sync leaves .tmp out
             using (var stream = File.Create(fresh))
             {
                 State.Save(stream, SavePreview());
@@ -65,6 +65,7 @@ public sealed partial class GameUi
             }
 
             File.Move(fresh, FileOf(name), overwrite: true);
+            SyncNow(automatic: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

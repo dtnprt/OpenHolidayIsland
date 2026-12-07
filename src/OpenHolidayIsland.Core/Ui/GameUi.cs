@@ -4,6 +4,7 @@ using OpenHolidayIsland.Core.Data;
 using OpenHolidayIsland.Core.Graphics;
 using OpenHolidayIsland.Core.Media;
 using OpenHolidayIsland.Core.Simulation;
+using OpenHolidayIsland.Core.Sync;
 using OpenHolidayIsland.Core.Ui.Modern;
 using OpenHolidayIsland.Core.World;
 using OpenHolidayIsland.Core.Ui.Windows;
@@ -35,7 +36,7 @@ public sealed partial class GameUi
     private bool _paintedModern = true;
     private ToolbarSide _paintedToolbar;
 
-    public GameUi(string installPath, string saveDirectory)
+    public GameUi(string installPath, string saveDirectory, ISaveSyncBackend? syncBackend = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(installPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(saveDirectory);
@@ -49,6 +50,7 @@ public sealed partial class GameUi
             Assets.TextAfter("SONSTIGE.TXT", "_TXTLaden_", 1, "Laden") == "Load",
             Assets.TextAfter("HAUPTSCH.TXT", "TextWaehrung=", 1, "DM"));
         Settings = LoadSettings();
+        StartSync(syncBackend);
         ShowStartScreen();
     }
 
@@ -419,6 +421,7 @@ public sealed partial class GameUi
     {
         AutoSaveOnLeaving();
         SaveSettings();
+        Sync.Finish(TimeSpan.FromSeconds(8)); // a run started by the auto-save above
         QuitRequested?.Invoke();
     }
 
@@ -591,14 +594,13 @@ public sealed partial class GameUi
             throw new InvalidOperationException("No running game.");
         }
 
-        Directory.CreateDirectory(SaveDirectory);
-        var path = Path.Combine(SaveDirectory, name + ".ohsave");
-        using (var stream = File.Create(path))
-        {
-            State.Save(stream, SavePreview());
-        }
-
+        Directory.CreateDirectory(GamesDirectory);
+        var path = Path.Combine(GamesDirectory, name + ".ohsave");
+        var preview = SavePreview();
+        var state = State;
+        WriteSafely(path, stream => state.Save(stream, preview));
         _summaries.Remove(path);
+        SyncNow(automatic: true);
         ShowMessage($"Gespeichert: {name}");
         return path;
     }
@@ -606,7 +608,7 @@ public sealed partial class GameUi
     /// <summary>Our saves and the original's (its <c>MAPS</c> folder without the tutorial), newest first, as full paths.</summary>
     public IReadOnlyList<string> SaveFiles()
     {
-        var files = Directory.Exists(SaveDirectory) ? Directory.GetFiles(SaveDirectory, "*.ohsave").ToList() : [];
+        var files = Directory.Exists(GamesDirectory) ? Directory.GetFiles(GamesDirectory, "*.ohsave").ToList() : [];
         var maps = Installation.RootPrefix + "MAPS";
         if (Installation.Files.DirectoryExists(maps))
         {
@@ -1182,6 +1184,7 @@ public sealed partial class GameUi
     public void Update(double seconds)
     {
         PollUpdates();
+        PollSync();
         AdvanceFades(seconds);
         // the tune of the end of the game lasts as long as its form and film are on screen
         if (_endMusic.Length > 0 && !IsOpen<FinalWindow>() && !IsOpen<MovieWindow>())

@@ -324,7 +324,7 @@ public sealed class OriginalDataTests
 
         var date = ui.State.Date;
         ui.ShowStartScreen();
-        ui.LoadGame(Path.Combine(saves, GameUi.ExitSave + ".ohsave"));
+        ui.LoadGame(Path.Combine(ui.GamesDirectory, GameUi.ExitSave + ".ohsave"));
         Assert.Equal(date, ui.State!.Date);
         Directory.Delete(saves, recursive: true);
     }
@@ -1111,6 +1111,61 @@ public sealed class OriginalDataTests
             ui.FastForward();
             ui.FastForward();
             Assert.False(ui.FastForwarding);
+        }
+        finally
+        {
+            if (Directory.Exists(saves))
+            {
+                Directory.Delete(saves, true);
+            }
+        }
+    }
+
+    [Fact]
+    public void Saves_move_into_their_own_folder_for_the_sync()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var saves = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(saves);
+            File.WriteAllText(Path.Combine(saves, "Alt.ohsave"), "x");
+            var ui = new GameUi(root, saves);
+            Assert.True(File.Exists(Path.Combine(ui.GamesDirectory, "Alt.ohsave")));
+            Assert.False(File.Exists(Path.Combine(saves, "Alt.ohsave")));
+
+            ui.StartScenario(ui.Installation.EnumerateScenarios()[0]);
+            ui.SaveSettings();
+            var file = ui.SaveGame("Neu");
+            Assert.Equal(ui.GamesDirectory, Path.GetDirectoryName(file));
+            Assert.True(File.Exists(Path.Combine(saves, "settings.json")));
+            Assert.All(Directory.GetFiles(ui.GamesDirectory), f => Assert.Equal(".ohsave", Path.GetExtension(f)));
+
+            ui.Settings.Modern = true;
+            var window = ui.Open(() => new SyncWindow(ui));
+            Assert.True(window.WantsText);
+            foreach (var c in "localhost")
+            {
+                window.Character(c);
+            }
+
+            Assert.Equal("localhost", window.Server);
+            ui.Render();
+
+            // paired, with a save changed on two devices
+            var backend = new FakeSyncBackend();
+            backend.Conflicting.Add("engines/openholidayisland/saves/Neu.ohsave");
+            var paired = new GameUi(root, saves, backend);
+            paired.Settings.Modern = true;
+            paired.Sync.Pair("localhost", "Test");
+            SaveSyncTests.Settle(paired.Sync);
+            Assert.Single(paired.Sync.Conflicts);
+            paired.Open(() => new SyncWindow(paired));
+            paired.Render();
         }
         finally
         {

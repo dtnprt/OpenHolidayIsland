@@ -1,0 +1,5 @@
+root = false
+
+# Eingebundene Fremdbibliothek: nicht umformatieren (siehe README.md)
+[*.cs]
+generated_code = true

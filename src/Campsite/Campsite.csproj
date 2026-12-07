@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Campsite</AssemblyName>
+    <RootNamespace>Campsite</RootNamespace>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>CS1591</NoWarn>
+    <Description>Campsite savegame sync client (WebDAV, three-way sync, optional end-to-end encryption). No dependencies beyond the .NET base class library.</Description>
+  </PropertyGroup>
+  <ItemGroup><InternalsVisibleTo Include="campsite-cli-dotnet" /></ItemGroup>
+</Project>

@@ -54,9 +54,9 @@ dotnet run -c Release --project src/OpenHolidayIsland.App -- --install=C:\Pfad\z
 | `--no-update-check` | beim Start nicht nach einer neuen Version suchen (auch in den Optionen abschaltbar; gesendet wird nichts, es wird nur die öffentliche Release-Liste gelesen; Pakete werden per SHA-256 geprüft) |
 | `--screenshot=DATEI` | Fensterinhalt speichern und beenden |
 
-Spielstände und Einstellungen liegen unter `~/.local/share/OpenHolidayIsland/saves` bzw.
-`%APPDATA%\OpenHolidayIsland\saves`. Gibt es diesen Ordner noch nicht, werden die Spielstände der früheren
-Godot-Version beim ersten Start dorthin kopiert.
+Einstellungen liegen unter `~/.local/share/OpenHolidayIsland/saves` bzw. `%APPDATA%\OpenHolidayIsland\saves`, die
+Spielstände darin im Unterordner `games` (Stände älterer Versionen werden beim Start dorthin verschoben). Gibt es den
+Ordner noch nicht, werden die Spielstände der früheren Godot-Version beim ersten Start übernommen.
 
 ## Pakete bauen
 
@@ -104,6 +104,16 @@ Start ohne Angaben.
 Das laufende Spiel wird zu jedem Monatsbeginn gesichert (`Autosave 1` ist der neueste von drei Ständen) und beim
 Beenden oder bei „Neues Spiel“ als `Autosave (Beenden)`. In den Optionen der neuen Oberfläche: monatlich,
 quartalsweise, jährlich oder aus; die Anzahl der Stände steht im Debug-Menü. Ein verlorenes Spiel überschreibt nichts.
+
+## Spielstände abgleichen
+
+Mit einem [Campsite](https://github.com/dtnprt/campsite)-Server bleiben die Spielstände auf mehreren Geräten gleich
+(nicht im Original). In der Spielstandliste der modernen Oberfläche „Abgleich …“ wählen, die Adresse des Servers
+eingeben und „Gerät koppeln“: Das Spiel zeigt einen Code, den man auf der Seite des Servers bestätigt. Danach wird beim
+Start, nach jedem Speichern, nach dem Auto-Save und beim Beenden im Hintergrund abgeglichen (abschaltbar). Abgeglichen
+wird nur der Ordner `games`, nie die Einstellungen. Wurde ein Stand auf zwei Geräten geändert, fragt das Fenster, welcher
+gilt. Der Zugang liegt in `saves/campsite/credentials`; „Trennen“ löscht ihn. Unverschlüsseltes `http://` geht nur zu
+diesem Rechner (Testserver).
 
 ## Musik mit SoundFont
 
@@ -163,7 +173,7 @@ für die Logos in `docs/logo`.
   eine eigene Kopie des Spiels.
 - Die Schrift der modernen Oberfläche (Source Sans, SIL Open Font License) liegt mit ihrer Lizenz unter
   `src/OpenHolidayIsland.Core/Ui/Modern/FONT-LICENSE.md`. SDL3 steht unter der zlib-Lizenz und kommt über das NuGet-Paket
-  `ppy.SDL3-CS` (MIT).
+  `ppy.SDL3-CS` (MIT). Die Campsite-Bibliothek in `src/Campsite` steht unter der MIT-Lizenz (`src/Campsite/LICENSE`).
 - Beiträge sind willkommen; mit einem Beitrag stimmst du zu, dass er unter derselben Lizenz steht. Code aus Projekten mit
   anderer, nicht GPL-kompatibler Lizenz bitte nicht übernehmen (Dateiformate und Formeln als Fakten dagegen schon).
 

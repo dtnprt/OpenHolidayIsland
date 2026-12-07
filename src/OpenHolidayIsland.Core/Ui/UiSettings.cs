@@ -85,6 +85,12 @@ public sealed class UiSettings
     /// <summary>Ask the release page once at the start whether a newer version exists (nothing is sent).</summary>
     public bool CheckUpdates { get; set; } = true;
 
+    /// <summary>Saves are synchronised by themselves (at the start, after saving, at the end), once the device is paired.</summary>
+    public bool SyncAutomatic { get; set; } = true;
+
+    /// <summary>The address of the Campsite server last entered for pairing.</summary>
+    public string SyncServer { get; set; } = string.Empty;
+
     public bool UpdatePrereleases { get; set; }
 
     public bool ButtonHelp { get; set; } = true;
