@@ -82,7 +82,8 @@ public sealed partial class MainWindow
         _icons ??= new ButtonIcons(Ui.Assets);
 
         // windows at the left
-        var left = new UiRect(8, 62, TouchColumn, 12 + (TouchWindows.Length * (TouchTile + TouchGap)) - TouchGap);
+        var left = new UiRect(8, 0, TouchColumn, 12 + (TouchWindows.Length * (TouchTile + TouchGap)) - TouchGap);
+        left = left with { Y = Math.Max(62, Height - 8 - left.Height) }; // within reach of the thumb
         Hud(canvas, left);
         for (var i = 0; i < TouchWindows.Length; i++)
         {
@@ -104,10 +105,24 @@ public sealed partial class MainWindow
         }
 
         // turning, tools and the build button at the right, from the bottom up
-        var right = new UiRect(Width - 8 - TouchColumn, 0, TouchColumn, 6 + (7 * (TouchTile + TouchGap)) + 16 + (TouchColumn - 4) + 6);
-        right = right with { Y = Height - 8 - right.Height };
+        var right = new UiRect(Width - 8 - TouchColumn, 0, TouchColumn, 6 + (9 * (TouchTile + TouchGap)) + 12 + TouchTile + 6);
+        right = right with { Y = Math.Max(62, Height - 8 - right.Height) };
         Hud(canvas, right);
         var y = right.Y + 6;
+        foreach (var (steps, help) in new[] { (1, "Vergrößern"), (-1, "Verkleinern") })
+        {
+            var rect = new UiRect(right.X + 6, y, TouchTile, TouchTile);
+            ModernButton(canvas, rect, string.Empty, () => ZoomBy(steps), flat: true, help: help);
+            canvas.Round(new UiRect(rect.X + 12, rect.Y + 18, 16, 4), 1, Theme.White);
+            if (steps > 0)
+            {
+                canvas.Round(new UiRect(rect.X + 18, rect.Y + 12, 4, 16), 1, Theme.White);
+            }
+
+            y += TouchTile + TouchGap;
+        }
+
+        y += 4;
         foreach (var (quarters, help) in new[] { (-1, "Karte links herum drehen"), (1, "Karte rechts herum drehen") })
         {
             var rect = new UiRect(right.X + 6, y, TouchTile, TouchTile);
@@ -116,18 +131,18 @@ public sealed partial class MainWindow
             y += TouchTile + TouchGap;
         }
 
-        y += 8;
+        y += 4;
         foreach (var button in TouchTools)
         {
             ToolTile(canvas, new UiRect(right.X + 6, y, TouchTile, TouchTile), button, Ui.Assets.TextAfter("SONSTIGE.TXT", "___ButtontoTextHilfetexte____", button + 1));
             y += TouchTile + TouchGap;
         }
 
-        y += 8;
-        var build = new UiRect(right.X + 2, y, TouchColumn - 4, TouchColumn - 4);
+        y += 4;
+        var build = new UiRect(right.X + 4, y, TouchColumn - 8, TouchTile);
         ModernButton(canvas, build, string.Empty, () => Ui.Toggle(() => new BuildWindow(Ui)), Ui.IsOpen<BuildWindow>(), help: "Baumenü", tint: Theme.Accent);
-        canvas.Draw(_icons.Get(ButtonOffsets[9]), build.X + ((build.Width - ButtonIcons.Width) / 2), build.Y + 6);
-        Type.Draw(canvas, "Bauen", build.X + (build.Width / 2), build.Bottom - 19, Theme.White, FontFace.Small, TextAlign.Center);
+        canvas.Draw(_icons.Get(ButtonOffsets[9]), build.X + ((build.Width - ButtonIcons.Width) / 2), build.Y + 1);
+        Type.Draw(canvas, "Bauen", build.X + (build.Width / 2), build.Bottom - 14, Theme.White, FontFace.Small, TextAlign.Center);
     }
 
     private void ToolTile(UiCanvas canvas, UiRect rect, int button, string help)
