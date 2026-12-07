@@ -84,6 +84,9 @@ public sealed class MovieWindow : UiWindow
 
     public override bool Floating => false;
 
+    /// <summary>Called once when the film is over or broken off.</summary>
+    public Action? Ended { get; set; }
+
     public bool Play(string name)
     {
         _player = MoviePlayer.Open(Ui, name);
@@ -124,6 +127,9 @@ public sealed class MovieWindow : UiWindow
         _player = null;
         Ui.PlayMovieAudio(null);
         base.Close();
+        var ended = Ended;
+        Ended = null;
+        ended?.Invoke();
     }
 
     protected override void OnPaint(UiCanvas canvas)

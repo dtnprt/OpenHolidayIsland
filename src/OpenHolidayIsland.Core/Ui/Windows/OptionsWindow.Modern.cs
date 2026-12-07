@@ -96,10 +96,11 @@ public sealed partial class OptionsWindow
         Switch(canvas, left, y, "Nach Updates suchen", s.CheckUpdates, () => s.CheckUpdates = !s.CheckUpdates, width: 200);
         Switch(canvas, left + 210, y, "Vorabversionen", s.UpdatePrereleases, () => s.UpdatePrereleases = !s.UpdatePrereleases, width: 150);
         ModernButton(canvas, new UiRect(Width - 146, y - 4, 130, 30), "High-Score", Ui.ShowHighscores);
+        ModernButton(canvas, new UiRect(Width - 146, y + 28, 130, 26), "Mitwirkende", () => Ui.Open(() => new CreditsWindow(Ui)), flat: true);
         var version = Updates.UpdateVersion.TryParse(GameUi.CurrentVersion);
         if (Ui.UpdateStatus.Length > 0)
         {
-            Type.Draw(canvas, Type.Fit(Ui.UpdateStatus, 220), Width - 16 - 220, y + 30, Theme.Muted, align: TextAlign.Right);
+            Type.Draw(canvas, Type.Fit(Ui.UpdateStatus, 180), Width - 160, y + 30, Theme.Muted, align: TextAlign.Right);
         }
 
         if (Ui.AvailableUpdate is { } release)

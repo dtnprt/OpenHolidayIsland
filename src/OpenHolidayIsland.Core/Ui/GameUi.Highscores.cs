@@ -11,6 +11,9 @@ public sealed record GameEnd(bool Won, int Points, long Worth, long Guests, bool
 public sealed partial class GameUi
 {
     // gewonn.mid and pleite.mid, next to the closing films in the data segment (1070:1358)
+    private const string EndLoopMusic = "ENDELOOP.MID";
+    private const string EndFilm = "ABEnde.avi";
+
     private string _endMusic = string.Empty;
 
     private readonly HighscoreTable?[] _highscores = new HighscoreTable?[2];

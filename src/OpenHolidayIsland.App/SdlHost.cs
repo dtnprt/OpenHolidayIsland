@@ -224,9 +224,9 @@ internal sealed unsafe class SdlHost : IDisposable
 
             Guard(() =>
             {
-                if (audio.MusicEnded && !_ui.MusicOnce)
+                if (audio.MusicEnded)
                 {
-                    _ui.NextTrack();
+                    _ui.MusicFinished();
                 }
 
                 audio.Update(_ui.Settings, _ui.MusicFile, _ui.SoundFontFile, _ui.MusicOnce);

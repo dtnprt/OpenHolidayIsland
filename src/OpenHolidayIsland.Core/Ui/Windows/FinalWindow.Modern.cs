@@ -34,7 +34,11 @@ public sealed partial class FinalWindow
             }
         }
 
-        ModernButton(canvas, new UiRect(24, Height - 48, 190, 32), ContinueLabel, Close);
-        ModernButton(canvas, new UiRect(Width - 214, Height - 48, 190, 32), TableLabel, OpenTable, tint: Theme.Accent);
+        var buttons = Buttons;
+        var each = (Width - 48 - ((buttons.Length - 1) * 8)) / buttons.Length;
+        for (var i = 0; i < buttons.Length; i++)
+        {
+            ModernButton(canvas, new UiRect(24 + (i * (each + 8)), Height - 48, each, 32), buttons[i].Label, buttons[i].Click, tint: i == 1 ? Theme.Accent : null);
+        }
     }
 }

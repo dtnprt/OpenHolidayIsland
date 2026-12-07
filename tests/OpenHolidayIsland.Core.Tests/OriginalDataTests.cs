@@ -783,4 +783,48 @@ public sealed class OriginalDataTests
             }
         }
     }
+
+    [Fact]
+    public void The_end_tune_is_followed_by_the_end_loop_and_the_credits_open()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var saves = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        try
+        {
+            var ui = new GameUi(root, saves);
+            ui.StartScenario(ui.Installation.EnumerateScenarios()[0]);
+            ui.ShowEndOfGame(won: true);
+            Assert.True(ui.IsOpen<FinalWindow>());
+            Assert.Equal("GEWONN.MID", ui.MusicFile);
+            Assert.True(ui.MusicOnce);
+
+            ui.MusicFinished();
+            Assert.Equal("ENDELOOP.MID", ui.MusicFile);
+            Assert.False(ui.MusicOnce); // repeats
+
+            ui.MusicFinished();
+            Assert.Equal("ENDELOOP.MID", ui.MusicFile);
+
+            foreach (var modern in new[] { false, true })
+            {
+                ui.Settings.Modern = modern;
+                ui.Open(() => new CreditsWindow(ui));
+                ui.Render();
+                Assert.True(ui.IsOpen<CreditsWindow>());
+                ui.KeyDown(UiKey.Escape);
+                Assert.False(ui.IsOpen<CreditsWindow>());
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(saves))
+            {
+                Directory.Delete(saves, true);
+            }
+        }
+    }
 }

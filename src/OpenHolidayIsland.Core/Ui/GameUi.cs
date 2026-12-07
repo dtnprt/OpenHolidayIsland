@@ -167,7 +167,23 @@ public sealed partial class GameUi
     /// The tune of the end of the game plays once (the original turns its sequence of tracks off for the final
     /// form and does not repeat the tune); the music of the game loops.
     /// </summary>
-    public bool MusicOnce => _endMusic.Length > 0;
+    public bool MusicOnce => _endMusic.Length > 0 && _endMusic != EndLoopMusic;
+
+    /// <summary>
+    /// The host's tune has ended: after the tune of the end of the game ENDELOOP.MID follows and repeats (the timer of
+    /// the Schluss form, 1068:18BF); during the game the next track of the sequence.
+    /// </summary>
+    public void MusicFinished()
+    {
+        if (MusicOnce)
+        {
+            _endMusic = EndLoopMusic;
+        }
+        else if (_endMusic.Length == 0)
+        {
+            NextTrack();
+        }
+    }
 
     /// <summary>A tune has ended: the next track of the sequence follows; without another one it starts again (seg4:36AE).</summary>
     public void NextTrack()
@@ -348,6 +364,28 @@ public sealed partial class GameUi
 
     /// <summary>Shows the opening film over the start dialog.</summary>
     public void PlayIntro() => PlayFilm("Titel.avi");
+
+    /// <summary>
+    /// "Beenden" of the Schluss form: the film ABEnde.avi, then the program ends (1068:0E68 starts the film, 1068:17AD
+    /// tidies up and halts when it is over).
+    /// </summary>
+    public void QuitWithFilm()
+    {
+        foreach (var window in _windows.OfType<Windows.FinalWindow>().ToList())
+        {
+            Close(window);
+        }
+
+        var film = Open(() => new MovieWindow(this));
+        if (film.Play(EndFilm))
+        {
+            film.Ended = Quit;
+            return;
+        }
+
+        Close(film);
+        Quit();
+    }
 
     private void PlayFilm(string name)
     {

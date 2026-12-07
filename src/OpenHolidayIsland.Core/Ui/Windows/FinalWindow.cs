@@ -62,6 +62,15 @@ public sealed partial class FinalWindow : UiWindow
 
     private string TableLabel => S(8, "High-Score");
 
+    private string QuitLabel => S(9, "Beenden");
+
+    private string NewGameLabel => S(10, "Neues Spiel");
+
+    // The four buttons of the form (1068: 90 x 22 at 294 from the top, 15, 119, 223 and 327 from the left), in the
+    // order of their texts in SCHLUSS.TXT (which text belongs to which button is not verified).
+    private (string Label, Action Click)[] Buttons =>
+        [(ContinueLabel, Close), (TableLabel, OpenTable), (QuitLabel, Ui.QuitWithFilm), (NewGameLabel, Ui.ShowStartScreen)];
+
     private void OpenTable()
     {
         Close();
@@ -108,9 +117,13 @@ public sealed partial class FinalWindow : UiWindow
             }
         }
 
-        canvas.Draw(Ui.Assets.Image("SCHLKN"), 60, 276);
-        canvas.Draw(Ui.Assets.Image("SCHLKN"), 276, 276);
-        Button(canvas, new UiRect(60, 276, 96, 22), Close, "SCHLKNPR", label: ContinueLabel);
-        Button(canvas, new UiRect(276, 276, 96, 22), OpenTable, "SCHLKNPR", label: TableLabel);
+        int[] left = [15, 119, 223, 327];
+        var buttons = Buttons;
+        for (var i = 0; i < buttons.Length; i++)
+        {
+            var rect = new UiRect(left[i], 294, 90, 22);
+            canvas.DrawPart(Ui.Assets.Image("SCHLKN"), 0, 0, rect.Width, rect.Height, rect.X, rect.Y);
+            Button(canvas, rect, buttons[i].Click, "SCHLKNPR", label: buttons[i].Label);
+        }
     }
 }

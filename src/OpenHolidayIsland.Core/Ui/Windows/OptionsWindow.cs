@@ -97,7 +97,7 @@ public sealed partial class OptionsWindow : UiWindow
         canvas.DrawPart(Ui.Assets.Image("OPTKN"), 0, 0, 149, 22, 183, 344);
         Button(canvas, new UiRect(183, 319, 70, 20), Ui.ShowHighscores, "OPTTOPPR");
         Ui.Font.DrawCentered(canvas, T(24, "TOP"), 183, 252, 322);
-        Button(canvas, new UiRect(262, 319, 70, 20), () => Ui.Open(() => new MessageWindow(Ui)).Show("OpenHolidayIsland", "Neue Engine für die Daten von Holiday Island (1996)."), "OPTTOPPR");
+        Button(canvas, new UiRect(262, 319, 70, 20), () => Ui.Open(() => new CreditsWindow(Ui)), "OPTTOPPR");
         Ui.Font.DrawCentered(canvas, T(25, "INFO"), 262, 331, 322);
         Button(canvas, new UiRect(183, 344, 149, 22), Close, "OPTKNPR");
         Ui.Font.DrawCentered(canvas, T(23, "OK"), 183, 331, 348);
