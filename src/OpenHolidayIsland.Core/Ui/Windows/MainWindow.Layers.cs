@@ -35,6 +35,12 @@ public sealed partial class MainWindow
     private (DateOnly Date, long Money, int Buildings)? _problemKey;
     private IReadOnlyList<Problem> _problems = [];
 
+    private void ToggleLayerBar()
+    {
+        Ui.Settings.LayerBar = !Ui.Settings.LayerBar;
+        Ui.SaveSettings();
+    }
+
     /// <summary>The colour layer shown over the map (modern interface only).</summary>
     public MapLayer Layer { get; set; }
 
@@ -134,15 +140,34 @@ public sealed partial class MainWindow
         }
     }
 
-    /// <summary>The layer switch with its legend, at the lower left of the free area.</summary>
+    /// <summary>
+    /// The layer switch with its legend, at the lower left of the free area; its pin folds it, then only the pin and
+    /// the name of a chosen layer are left.
+    /// </summary>
     private void PaintLayerBar(UiCanvas canvas)
     {
         const int segment = 78;
         var free = FreeArea(Ui);
+        if (!Ui.Settings.LayerBar)
+        {
+            var name = Layer == MapLayer.None ? null : Layers.First(l => l.Layer == Layer).Name;
+            var tab = new UiRect(free.X + 8, free.Bottom - PinSize - 4 - 6, PinSize + 4 + (name is null ? 0 : Type.Measure(name, FontFace.Small) + 10), PinSize + 4);
+            Hud(canvas, tab);
+            _layerBar = tab;
+            Pin(canvas, new UiRect(tab.X + 2, tab.Y + 2, PinSize, PinSize), pinned: false, ToggleLayerBar, "Farbebenen zeigen");
+            if (name is not null)
+            {
+                Type.Draw(canvas, name, tab.X + PinSize + 6, tab.Y + 7, Theme.Text, FontFace.Small);
+            }
+
+            return;
+        }
+
         var legend = Layer != MapLayer.None;
-        var panel = new UiRect(free.X + 8, free.Bottom - (legend ? 76 : 46) - 6, 12 + (Layers.Length * (segment + 2)), legend ? 76 : 46);
+        var panel = new UiRect(free.X + 8, free.Bottom - (legend ? 76 : 46) - 6, 12 + (Layers.Length * (segment + 2)) + PinSize + 2, legend ? 76 : 46);
         Hud(canvas, panel);
         _layerBar = panel;
+        Pin(canvas, new UiRect(panel.Right - PinSize - 4, panel.Y + 4, PinSize, PinSize), pinned: true, ToggleLayerBar, "Farbebenen ausblenden");
         for (var i = 0; i < Layers.Length; i++)
         {
             var (layer, name, help) = Layers[i];
@@ -164,7 +189,7 @@ public sealed partial class MainWindow
         };
         var left = Type.Measure(low, FontFace.Small) + 20;
         var right = Type.Measure(high, FontFace.Small) + 20;
-        var bar = new UiRect(panel.X + left, panel.Y + 50, panel.Width - left - right, 10);
+        var bar = new UiRect(panel.X + left, panel.Y + 50, panel.Width - PinSize - 2 - left - right, 10);
         for (var x = 0; x < bar.Width; x++)
         {
             canvas.Round(new UiRect(bar.X + x, bar.Y, 1, bar.Height), 0, LayerColor(x * 100 / Math.Max(1, bar.Width - 1)));

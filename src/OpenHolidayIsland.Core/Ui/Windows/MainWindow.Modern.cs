@@ -422,6 +422,31 @@ public sealed partial class MainWindow
 
     private const int IconSize = 20;
 
+    private const int PinSize = 22;
+
+    /// <summary>
+    /// A small pin that folds a panel away or brings it back: standing upright while the panel is shown, lying on
+    /// its side when it is folded.
+    /// </summary>
+    private void Pin(UiCanvas canvas, UiRect rect, bool pinned, Action click, string help)
+    {
+        ModernButton(canvas, rect, string.Empty, click, flat: true, help: help);
+        var color = pinned ? Theme.White : Theme.Muted;
+        int cx = rect.X + (rect.Width / 2), cy = rect.Y + (rect.Height / 2);
+        if (pinned)
+        {
+            canvas.Round(new UiRect(cx - 4, cy - 7, 8, 7), 3, color); // head
+            canvas.Round(new UiRect(cx - 5, cy - 1, 10, 2), 1, color); // collar
+            canvas.Round(new UiRect(cx, cy + 1, 1, 6), 0, color); // needle
+        }
+        else
+        {
+            canvas.Round(new UiRect(cx - 7, cy - 4, 7, 8), 3, color);
+            canvas.Round(new UiRect(cx - 1, cy - 5, 2, 10), 1, color);
+            canvas.Round(new UiRect(cx + 1, cy, 6, 1), 0, color);
+        }
+    }
+
     private readonly Dictionary<(int Size, bool Clockwise), RgbaImage> _rotateIcons = [];
 
     /// <summary>

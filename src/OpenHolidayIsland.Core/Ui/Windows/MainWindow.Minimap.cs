@@ -26,13 +26,17 @@ public sealed partial class MainWindow
 
     private void PaintMinimap(UiCanvas canvas)
     {
+        var free = FreeArea(Ui);
+        var zoomLeft = Ui.Settings.Toolbar == ToolbarSide.Right ? free.Right - 38 : Width - 44;
         if (!Ui.Settings.Minimap)
         {
+            // folded: only the pin, at the lower right corner of the place
+            var tab = new UiRect(zoomLeft - PinSize - 4 - 6, free.Bottom - PinSize - 4 - 6, PinSize + 4, PinSize + 4);
+            Hud(canvas, tab);
+            Pin(canvas, new UiRect(tab.X + 2, tab.Y + 2, PinSize, PinSize), pinned: false, ToggleMinimap, "Minikarte zeigen (N)");
             return;
         }
 
-        var free = FreeArea(Ui);
-        var zoomLeft = Ui.Settings.Toolbar == ToolbarSide.Right ? free.Right - 38 : Width - 44;
         var panel = new UiRect(zoomLeft - MinimapWidth - 16 - 6, free.Bottom - MinimapHeight - 16 - 6, MinimapWidth + 16, MinimapHeight + 16);
         if (panel.X < free.X + 8 || panel.Y < free.Y + 8)
         {
@@ -60,6 +64,13 @@ public sealed partial class MainWindow
                 Math.Clamp(y - area.Y, 0, area.Height) * MinimapReduction * OverviewScale),
             help: "Minikarte: klicken oder ziehen (N blendet sie aus)",
             sound: null);
+        Pin(canvas, new UiRect(panel.X + 2, panel.Y + 2, PinSize, PinSize), pinned: true, ToggleMinimap, "Minikarte ausblenden (N)");
+    }
+
+    private void ToggleMinimap()
+    {
+        Ui.Settings.Minimap = !Ui.Settings.Minimap;
+        Ui.SaveSettings();
     }
 
     // The overview in owner colours, made again each month, after a change of the map and on turning it.

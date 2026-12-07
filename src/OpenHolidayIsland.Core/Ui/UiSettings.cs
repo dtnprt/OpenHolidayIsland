@@ -108,6 +108,9 @@ public sealed class UiSettings
     /// <summary>The modern interface shows a small overview map next to the zoom buttons (N).</summary>
     public bool Minimap { get; set; } = true;
 
+    /// <summary>The modern interface shows the switch of the colour layers; off it is folded to a pin.</summary>
+    public bool LayerBar { get; set; } = true;
+
     /// <summary>The wheel zooms the map and Ctrl + wheel scrolls it, instead of the other way round.</summary>
     public bool WheelZooms { get; set; }
 
