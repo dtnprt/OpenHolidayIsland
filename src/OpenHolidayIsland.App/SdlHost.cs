@@ -59,8 +59,20 @@ internal sealed unsafe class SdlHost : IDisposable
 
         try
         {
-            if (LoadUi(options) is not { } ui)
+            var ui = LoadUi(options, out var failure);
+            if (ui is null && failure is not null && options.Screenshot is null && SdlSetup.Offer(failure) is { } folder)
             {
+                options = options with { Install = folder };
+                ui = LoadUi(options, out failure);
+            }
+
+            if (ui is null)
+            {
+                if (failure is not null && options.Screenshot is null)
+                {
+                    SDL_ShowSimpleMessageBox(SDL_MessageBoxFlags.SDL_MESSAGEBOX_ERROR, AppPaths.ApplicationName, failure, null);
+                }
+
                 return 1;
             }
 
@@ -73,8 +85,9 @@ internal sealed unsafe class SdlHost : IDisposable
         }
     }
 
-    private static GameUi? LoadUi(StartOptions options)
+    private static GameUi? LoadUi(StartOptions options, out string? failure)
     {
+        failure = null;
         if (options.Import is { } image)
         {
             try
@@ -132,12 +145,7 @@ internal sealed unsafe class SdlHost : IDisposable
             var message = $"Spieldaten konnten nicht aus '{install}' geladen werden:\n{ex.Message}\n\n" +
                           $"Start mit --install=PFAD oder Umgebungsvariable {AppPaths.DataVariable}, " +
                           "oder einmal mit --import=ABBILD (.iso, .bin, .cue, .mdf der CD) zum Einrichten.";
-            if (options.Screenshot is null)
-            {
-                SDL_ShowSimpleMessageBox(
-                    SDL_MessageBoxFlags.SDL_MESSAGEBOX_ERROR, AppPaths.ApplicationName, message, null);
-            }
-
+            failure = message;
             return null;
         }
     }
