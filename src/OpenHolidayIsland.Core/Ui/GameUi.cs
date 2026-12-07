@@ -595,9 +595,10 @@ public sealed partial class GameUi
         var path = Path.Combine(SaveDirectory, name + ".ohsave");
         using (var stream = File.Create(path))
         {
-            State.Save(stream);
+            State.Save(stream, SavePreview());
         }
 
+        _summaries.Remove(path);
         ShowMessage($"Gespeichert: {name}");
         return path;
     }

@@ -39,7 +39,8 @@ public sealed partial class ExitWindow
 
 public sealed partial class FileWindow
 {
-    private const int ModernWidth = 400;
+    private const int ModernWidth = 640;
+    private const int PreviewPanel = 220;
     private const int ModernHeight = 368;
     private const int ModernRows = 7;
 
@@ -56,14 +57,25 @@ public sealed partial class FileWindow
             entries.Insert(0, "Neuer Spielstand");
         }
 
+        var offset = _saving ? 1 : 0; // the new save comes first
+        var listWidth = Width - 24 - PreviewPanel - 12;
         _first = Math.Clamp(_first, 0, Math.Max(0, entries.Count - ModernRows));
         for (var i = 0; i < ModernRows && _first + i < entries.Count; i++)
         {
             var index = _first + i;
-            var row = new UiRect(12, 78 + (i * 29), Width - 24, 27);
+            var row = new UiRect(12, 78 + (i * 29), listWidth, 27);
             ModernButton(canvas, row, string.Empty, () => _selected = index, index == _selected, flat: true);
-            Type.Draw(canvas, Type.Fit(entries[index], row.Width - 20), row.X + 10, row.Y + 4, Theme.White);
+            var known = index >= offset ? Ui.SaveSummaryOf(files[index - offset]) : null;
+            var date = known is { } k ? Ui.FormatDate(k.Summary.Date) : string.Empty;
+            var dateWidth = date.Length > 0 ? Type.Measure(date, FontFace.Small) + 12 : 0;
+            Type.Draw(canvas, Type.Fit(entries[index], row.Width - 20 - dateWidth), row.X + 10, row.Y + 4, Theme.White);
+            if (date.Length > 0)
+            {
+                Type.Draw(canvas, date, row.Right - 10, row.Y + 6, Theme.Muted, FontFace.Small, TextAlign.Right);
+            }
         }
+
+        PaintPreview(canvas, new UiRect(Width - 12 - PreviewPanel, 78, PreviewPanel, (ModernRows * 29) - 2), files, offset);
 
         if (entries.Count == 0)
         {
@@ -75,5 +87,48 @@ public sealed partial class FileWindow
         canvas.Round(new UiRect(12, 326, Width - 24, 1), 0, Theme.White, 26);
         ModernButton(canvas, new UiRect(12, 332, 120, 28), "Neues Spiel", Ui.ShowStartScreen);
         ModernButton(canvas, new UiRect(138, 332, 120, 28), "Beenden", () => Ui.Open(() => new ExitWindow(Ui)));
+    }
+
+    // The chosen save: its island, date, money and guests.
+    private void PaintPreview(UiCanvas canvas, UiRect area, IReadOnlyList<string> files, int offset)
+    {
+        canvas.Round(area, Theme.SmallRadius, Theme.White, 12);
+        var index = _selected - offset;
+        if (index < 0 || index >= files.Count)
+        {
+            var hint = _saving && _selected == 0 ? "Neuer Spielstand" : "Spielstand wählen";
+            Type.Draw(canvas, hint, area.X + (area.Width / 2), area.Y + (area.Height / 2) - 8, Theme.Muted, align: TextAlign.Center);
+            return;
+        }
+
+        if (Ui.SaveSummaryOf(files[index]) is not { } known)
+        {
+            var text = GameUi.IsOriginalSave(files[index]) ? "Spielstand des Originals" : "Keine Angaben";
+            Type.Draw(canvas, text, area.X + (area.Width / 2), area.Y + (area.Height / 2) - 8, Theme.Muted, align: TextAlign.Center);
+            return;
+        }
+
+        var y = area.Y + 8;
+        if (known.Picture is { } picture)
+        {
+            var scale = Math.Min(1.0, (area.Width - 16.0) / picture.Width);
+            var size = new UiRect(area.X + ((area.Width - (int)(picture.Width * scale)) / 2), y, (int)(picture.Width * scale), (int)(picture.Height * scale));
+            canvas.DrawScaled(picture, new UiRect(0, 0, picture.Width, picture.Height), size);
+            y = size.Bottom + 8;
+        }
+
+        var summary = known.Summary;
+        var scenario = Path.GetFileNameWithoutExtension(summary.Scenario);
+        void Line(string label, string value)
+        {
+            Type.Draw(canvas, label, area.X + 10, y, Theme.Muted, FontFace.Small);
+            Type.Draw(canvas, Type.Fit(value, area.Width - 100, FontFace.Small), area.Right - 10, y, Theme.White, FontFace.Small, TextAlign.Right);
+            y += 18;
+        }
+
+        Line("Karte", scenario);
+        Line("Datum", Ui.FormatDate(summary.Date));
+        Line("Guthaben", Ui.Money(summary.Money));
+        Line("Urlauber", GameUi.Number(summary.Guests));
     }
 }

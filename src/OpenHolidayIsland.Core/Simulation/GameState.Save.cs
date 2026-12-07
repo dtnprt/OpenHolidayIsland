@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text.Json;
 using OpenHolidayIsland.Core.World;
+using OpenHolidayIsland.Core.Graphics;
 
 namespace OpenHolidayIsland.Core.Simulation;
 
@@ -10,6 +11,11 @@ public sealed class SaveData
     public const int CurrentVersion = 2;
 
     public int Version { get; set; } = CurrentVersion;
+
+    /// <summary>A small picture of the island for the list of saves: RGB bytes, <see cref="PreviewWidth"/> wide.</summary>
+    public byte[]? Preview { get; set; }
+
+    public int PreviewWidth { get; set; }
 
     public string Scenario { get; set; } = string.Empty;
 
@@ -93,6 +99,13 @@ public sealed class SaveData
 
     public int NextGuestCheer { get; set; }
 
+    /// <summary>What the list of saves shows, without the map (see <see cref="SaveSummary"/>).</summary>
+    public static SaveSummary ReadSummary(Stream source)
+    {
+        using var zip = new GZipStream(source, CompressionMode.Decompress, leaveOpen: true);
+        return JsonSerializer.Deserialize<SaveSummary>(zip) ?? throw new InvalidDataException("Empty save file.");
+    }
+
     public static SaveData Read(Stream source)
     {
         using var zip = new GZipStream(source, CompressionMode.Decompress, leaveOpen: true);
@@ -101,6 +114,24 @@ public sealed class SaveData
             ? data
             : throw new InvalidDataException($"Unsupported save version {data.Version}.");
     }
+}
+
+/// <summary>The few values of a save the list shows (the rest of the file is skipped).</summary>
+public sealed class SaveSummary
+{
+    public string Scenario { get; set; } = string.Empty;
+
+    public DateOnly Date { get; set; }
+
+    public long Money { get; set; }
+
+    public long Loan { get; set; }
+
+    public int Guests { get; set; }
+
+    public byte[]? Preview { get; set; }
+
+    public int PreviewWidth { get; set; }
 }
 
 /// <summary>
@@ -127,10 +158,13 @@ public sealed record SavedBuilding(
 
 public sealed partial class GameState
 {
-    public void Save(Stream target)
+    /// <summary>Writes the game; <paramref name="preview"/> is a small picture for the list of saves.</summary>
+    public void Save(Stream target, RgbaImage? preview = null)
     {
         var data = new SaveData
         {
+            Preview = preview is null ? null : Rgb(preview),
+            PreviewWidth = preview?.Width ?? 0,
             Scenario = _session.ScenarioPath,
             Date = Date,
             Money = Money,
@@ -182,6 +216,17 @@ public sealed partial class GameState
         };
         using var zip = new GZipStream(target, CompressionLevel.Optimal, leaveOpen: true);
         JsonSerializer.Serialize(zip, data);
+    }
+
+    private static byte[] Rgb(RgbaImage image)
+    {
+        var rgb = new byte[image.Width * image.Height * 3];
+        for (int i = 0, o = 0; o < rgb.Length; i += 4, o += 3)
+        {
+            (rgb[o], rgb[o + 1], rgb[o + 2]) = (image.Pixels[i], image.Pixels[i + 1], image.Pixels[i + 2]);
+        }
+
+        return rgb;
     }
 
     /// <summary>Restores a saved game onto a freshly loaded session of <see cref="SaveData.Scenario"/>.</summary>

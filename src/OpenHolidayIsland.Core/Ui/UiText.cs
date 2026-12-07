@@ -271,6 +271,7 @@ public static partial class UiText
         ("Ölpest: Lagewirkung", "Oil slick: effect on location"), ("Ölpest: Umkreis", "Oil slick: radius"),
         ("Ziel Weltwunder: Auslastung %", "Wonder goal: occupancy %"), ("Gewichte", "Weights"), ("Klassenmischung: Teiler", "Class mix: divisor"),
         ("Debug", "Debug"), ("Auf", "Up"), ("Shift: 10-fach · nicht gespeichert", "Shift: tenfold · not saved"), ("alt", "old"),
+        ("Spielstand wählen", "Choose a saved game"), ("Spielstand des Originals", "Saved game of the original"), ("Keine Angaben", "No details"), ("Karte", "Map"),
         ("fehlt", "is missing"), ("fehlen", "are missing"), ("beträgt", "amounts to"), ("NEU", "NEW"),
     ];
 

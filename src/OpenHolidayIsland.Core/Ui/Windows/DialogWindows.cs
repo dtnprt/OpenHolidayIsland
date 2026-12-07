@@ -98,6 +98,9 @@ public sealed partial class FileWindow : UiWindow
 
     public override void Wheel(int x, int y, int delta) => _first = Math.Max(0, _first - delta);
 
+    /// <summary>Chooses an entry of the list (in the loading list the first save is 0).</summary>
+    public void Select(int index) => _selected = index;
+
     protected override void OnPaint(UiCanvas canvas)
     {
         if (Modern)

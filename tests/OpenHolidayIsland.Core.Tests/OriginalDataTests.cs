@@ -1027,4 +1027,44 @@ public sealed class OriginalDataTests
             }
         }
     }
+
+    [Fact]
+    public void A_save_carries_a_picture_date_and_money_for_the_list()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var saves = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        try
+        {
+            var ui = new GameUi(root, saves);
+            ui.StartScenario(ui.Installation.EnumerateScenarios()[0]);
+            var file = ui.SaveGame("Vorschau");
+            var known = ui.SaveSummaryOf(file);
+            Assert.NotNull(known);
+            var (summary, picture) = known.Value;
+            Assert.Equal(ui.State!.Date, summary.Date);
+            Assert.Equal(ui.State.Money, summary.Money);
+            Assert.NotNull(picture);
+            Assert.True(picture!.Width > 100 && picture.Height > 50);
+
+            // the full save still loads
+            ui.LoadGame(file);
+            Assert.Equal(summary.Date, ui.State!.Date);
+
+            ui.Settings.Modern = true;
+            var window = ui.Open(() => new FileWindow(ui));
+            window.Select(0);
+            ui.Render();
+        }
+        finally
+        {
+            if (Directory.Exists(saves))
+            {
+                Directory.Delete(saves, true);
+            }
+        }
+    }
 }

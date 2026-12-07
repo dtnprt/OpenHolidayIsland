@@ -53,7 +53,7 @@ public sealed partial class GameUi
             var fresh = FileOf(name) + ".neu"; // complete before it replaces anything
             using (var stream = File.Create(fresh))
             {
-                State.Save(stream);
+                State.Save(stream, SavePreview());
             }
 
             for (var older = keep - 1; older >= 1; older--)
