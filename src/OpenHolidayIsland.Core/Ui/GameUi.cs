@@ -166,7 +166,32 @@ public sealed partial class GameUi
         ? string.Empty
         : _endMusic.Length > 0
             ? _endMusic
-            : OptionsWindow.Tracks[Math.Clamp(Settings.MusicTrack, 0, OptionsWindow.Tracks.Count - 1)].File;
+            : MusicTracks[Math.Clamp(Settings.MusicTrack, 0, MusicTracks.Count - 1)].File;
+
+    private IReadOnlyList<(string Title, string File)>? _musicTracks;
+
+    /// <summary>
+    /// The tunes of the options: the seven MIDI files of the original, then the audio tracks of the extended disc if they
+    /// were set up from its image (not original: there a separate program, AUDIOCD.EXE, plays them). A MIDI file is named
+    /// as in <c>MUSIK</c>, an audio track by its path from the data folder.
+    /// </summary>
+    public IReadOnlyList<(string Title, string File)> MusicTracks => _musicTracks ??= FindMusicTracks();
+
+    private List<(string Title, string File)> FindMusicTracks()
+    {
+        var tracks = OptionsWindow.Tracks.ToList();
+        var folder = Installation.RootPrefix + Data.DiscImport.AudioFolder;
+        if (Installation.Files.DirectoryExists(folder))
+        {
+            var audio = Installation.Files.EnumerateFiles(folder, ".WAV").Order(StringComparer.OrdinalIgnoreCase).ToList();
+            for (var i = 0; i < audio.Count; i++)
+            {
+                tracks.Add(($"CD-Track {i + 1}", audio[i][Installation.RootPrefix.Length..]));
+            }
+        }
+
+        return tracks;
+    }
 
     /// <summary>
     /// The tune of the end of the game plays once (the original turns its sequence of tracks off for the final
@@ -193,7 +218,7 @@ public sealed partial class GameUi
     /// <summary>A tune has ended: the next track of the sequence follows; without another one it starts again (seg4:36AE).</summary>
     public void NextTrack()
     {
-        var count = OptionsWindow.Tracks.Count;
+        var count = MusicTracks.Count;
         var start = Math.Clamp(Settings.MusicTrack, 0, count - 1);
         for (var step = 1; step < count; step++)
         {

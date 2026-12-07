@@ -69,7 +69,9 @@ Die Pakete unter `dist/` enthalten die .NET-Laufzeit und SDL3, aber keine Spield
 Am einfachsten richtet das Spiel sie selbst aus einem Abbild der eigenen CD ein:
 `OpenHolidayIsland --import=holiday.iso` kopiert die benötigten Dateien (ohne Setup) in den Benutzerordner
 (`~/.local/share/OpenHolidayIsland/data`, unter Windows `%APPDATA%\OpenHolidayIsland\data`), danach genügt ein
-Start ohne Angaben.
+Start ohne Angaben. Bei einem `.cue` werden auch die Audiospuren übernommen (die erweiterte deutsche Disc hat zwei); sie erscheinen in
+der Musikauswahl der modernen Optionen als „CD-Track 1“ und „CD-Track 2“. Im Original spielte sie ein eigenes
+Programm der Disc ab.
 
 ## Bedienung
 

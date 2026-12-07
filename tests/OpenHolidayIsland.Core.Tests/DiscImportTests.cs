@@ -56,6 +56,55 @@ public sealed class DiscImportTests : IDisposable
     }
 
     [Fact]
+    public void Audio_tracks_of_a_cue_sheet_become_wav_files()
+    {
+        var image = Path.Combine(_folder, "disc.iso");
+        WriteIso(image, new Dictionary<string, string>
+        {
+            ["DATA/HAUSDATA.DAT"] = "1",
+            ["GRAFIK/TVBILD.BMP"] = "bild",
+            ["TEXTE/SONSTIGE.TXT"] = "Laden",
+            ["SZENARIO/GELD.HIS"] = "x",
+        });
+
+        // track 2: two sectors of pause, then three sectors of samples 0, 1, 2, ...
+        var audio = new byte[5 * 2352];
+        for (var i = 2 * 2352; i < audio.Length; i += 2)
+        {
+            BitConverter.TryWriteBytes(audio.AsSpan(i), (short)((i - (2 * 2352)) / 2));
+        }
+
+        File.WriteAllBytes(Path.Combine(_folder, "disc (Track 2).bin"), audio);
+        var cue = Path.Combine(_folder, "disc.cue");
+        File.WriteAllText(cue, "FILE \"disc.iso\" BINARY\r\n  TRACK 01 MODE1/2048\r\n    INDEX 01 00:00:00\r\n" +
+            "FILE \"disc (Track 2).bin\" BINARY\r\n  TRACK 02 AUDIO\r\n    INDEX 00 00:00:00\r\n    INDEX 01 00:00:02\r\n");
+
+        var tracks = DiscImport.ReadCue(cue);
+        Assert.Equal([false, true], tracks.Select(t => t.Audio));
+        Assert.Equal(2 * 2352, tracks[1].Start);
+
+        var folder = DiscImport.Import(cue, Path.Combine(_folder, "data"));
+        using var wav = File.OpenRead(Path.Combine(folder, DiscImport.AudioFolder, DiscImport.AudioTrackName(2)));
+        var pcm = OpenHolidayIsland.Core.Media.PcmAudio.ReadWave(wav);
+        Assert.Equal((44100, 2), (pcm.SampleRate, pcm.Channels));
+        Assert.Equal(3 * 2352 / 2, pcm.Samples.Length);
+        Assert.Equal([0, 1, 2, 3], pcm.Samples.Take(4).Select(v => (int)v));
+    }
+
+    [Fact]
+    public void Tracks_in_one_file_end_where_the_next_one_begins()
+    {
+        var cue = Path.Combine(_folder, "one.cue");
+        File.WriteAllText(cue, "FILE \"one.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n" +
+            "  TRACK 02 AUDIO\n    INDEX 00 01:00:00\n    INDEX 01 01:02:00\n  TRACK 03 AUDIO\n    INDEX 01 02:00:00\n");
+        var tracks = DiscImport.ReadCue(cue);
+        Assert.Equal(60L * 75 * 2352, tracks[0].End);
+        Assert.Equal(62L * 75 * 2352, tracks[1].Start);
+        Assert.Equal(120L * 75 * 2352, tracks[1].End);
+        Assert.Null(tracks[2].End);
+    }
+
+    [Fact]
     public void An_image_without_the_game_is_refused()
     {
         var image = Path.Combine(_folder, "other.iso");

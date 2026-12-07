@@ -115,6 +115,12 @@ public sealed class GameAudio
 
     private Music? Prepare(string musicFile, string? soundFont, bool once)
     {
+        // an audio track of the disc (CDAUDIO/TRACKnn.WAV), not a MIDI file
+        if (musicFile.EndsWith(".WAV", StringComparison.OrdinalIgnoreCase))
+        {
+            return Load(musicFile, PcmAudio.ReadWave) is { } track ? new Music(track, null, once) : null;
+        }
+
         if (soundFont is not null && WithBank(musicFile, soundFont, once) is { } stream)
         {
             return new Music(null, stream, once);
