@@ -125,7 +125,13 @@ public static class AppPaths
         return true;
     }
 
-    private static string UserDataRoot() => Environment.GetFolderPath(
+    /// <summary>
+    /// Folder that holds the game's own folder instead of the user's data folder; Android sets the app's external
+    /// folder, which the player can reach over USB.
+    /// </summary>
+    public static string? UserDataRootOverride { get; set; }
+
+    private static string UserDataRoot() => UserDataRootOverride ?? Environment.GetFolderPath(
         OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
             ? Environment.SpecialFolder.ApplicationData
             : Environment.SpecialFolder.LocalApplicationData,

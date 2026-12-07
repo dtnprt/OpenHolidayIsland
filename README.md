@@ -73,6 +73,15 @@ Start ohne Angaben. Bei einem `.cue` werden auch die Audiospuren übernommen (di
 der Musikauswahl der modernen Optionen als „CD-Track 1“ und „CD-Track 2“. Im Original spielte sie ein eigenes
 Programm der Disc ab.
 
+## Android (Vorschau)
+
+`./build-android.sh` baut eine APK nach `dist/android/` (braucht den .NET-Workload `android` und ein Android-SDK; ohne
+Workload im System-.NET z. B. `DOTNET=~/.dotnet/dotnet ./build-android.sh`). Es ist derselbe SDL-Host wie am Rechner;
+Tippen wirkt wie ein Mausklick. Die Spieldaten kommen in den App-Ordner, erreichbar per USB:
+`Android/data/io.github.dtnprt.openholidayisland/files/OpenHolidayIsland/` – entweder ein Abbild der CD (`.cue` mit
+`.bin`, `.iso`, `.mdf`), das beim Start eingerichtet wird, oder die Ordner der CD als `data/cd-ext`. Auf einem Gerät noch
+nicht erprobt; eine eigene Touch-Bedienung ist in Arbeit.
+
 ## Bedienung
 
 | Eingabe | Wirkung |

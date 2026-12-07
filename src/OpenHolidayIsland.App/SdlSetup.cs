@@ -23,6 +23,11 @@ internal static unsafe class SdlSetup
     /// <summary>The installation set up by the player, or null if they quit.</summary>
     public static string? Offer(string reason)
     {
+        if (OperatingSystem.IsAndroid())
+        {
+            return OfferFromFolder(reason);
+        }
+
         while (true)
         {
             if (Ask(reason + "\n\nDas Spiel kann seine Daten aus einem Abbild der CD (.iso, .bin, .cue, .mdf) einrichten.") != ChooseButton)
@@ -47,11 +52,52 @@ internal static unsafe class SdlSetup
         }
     }
 
-    private static int Ask(string message)
+    // Android: the system's file dialog gives content addresses, not files. The player copies an image (or the folders
+    // of the CD as data/cd-ext) into the app's folder, which is reachable over USB; the game looks there.
+    private static string? OfferFromFolder(string reason)
+    {
+        while (true)
+        {
+            var folder = AppPaths.DataDirectory();
+            Directory.CreateDirectory(folder);
+            var image = Directory.GetFiles(folder)
+                .Where(f => Path.GetExtension(f).ToUpperInvariant() is ".CUE" or ".ISO" or ".MDF" or ".BIN")
+                .OrderBy(f => Path.GetExtension(f).ToUpperInvariant() switch { ".CUE" => 0, ".ISO" => 1, ".MDF" => 2, _ => 3 })
+                .FirstOrDefault();
+            if (image is not null)
+            {
+                try
+                {
+                    return ImportWithProgress(image);
+                }
+                catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+                {
+                    Console.Error.WriteLine(ex.ToString());
+                    reason = $"Das Abbild '{Path.GetFileName(image)}' konnte nicht eingerichtet werden:\n{ex.Message}";
+                }
+            }
+
+            var hint = $"Kopiere ein Abbild der CD (.cue mit .bin, .iso oder .mdf) nach\n{folder}\n" +
+                       $"oder die Ordner der CD nach\n{Path.Combine(AppPaths.InstalledDataDirectory(), "cd-ext")}\n" +
+                       "(z. B. per USB) und tippe dann auf „Erneut suchen“.";
+            if (Ask(reason + "\n\n" + hint, "Erneut suchen") != ChooseButton)
+            {
+                return null;
+            }
+
+            var found = AppPaths.FindInstallation(null, null, AppContext.BaseDirectory, Environment.CurrentDirectory);
+            if (Directory.Exists(found))
+            {
+                return found;
+            }
+        }
+    }
+
+    private static int Ask(string message, string chooseLabel = "CD-Abbild wählen …")
     {
         using var title = new Text(AppPaths.ApplicationName);
         using var text = new Text(message);
-        using var choose = new Text("CD-Abbild wählen …");
+        using var choose = new Text(chooseLabel);
         using var quit = new Text("Beenden");
         var buttons = stackalloc SDL_MessageBoxButtonData[2];
         buttons[0] = new SDL_MessageBoxButtonData

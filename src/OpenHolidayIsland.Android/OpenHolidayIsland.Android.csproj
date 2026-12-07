@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Android-Fassung (nicht Original): derselbe SDL-Host wie OpenHolidayIsland.App, gestartet aus einer SDLActivity.
+       Bauen: ~/.dotnet/dotnet build -c Release (braucht den Workload "android"). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>OpenHolidayIsland.Droid</RootNamespace>
+    <AssemblyName>OpenHolidayIsland.Android</AssemblyName>
+    <ApplicationId>io.github.dtnprt.openholidayisland</ApplicationId>
+    <ApplicationTitle>OpenHolidayIsland</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+    <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OpenHolidayIsland.Core\OpenHolidayIsland.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\OpenHolidayIsland.App\*.cs" Exclude="..\OpenHolidayIsland.App\Program.cs" Link="App\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>
