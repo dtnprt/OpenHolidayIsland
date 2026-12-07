@@ -97,6 +97,11 @@ public sealed partial class GameUi
 
     public int MouseX { get; private set; }
 
+    /// <summary>
+    /// Played with fingers (not original): no hover help, and the host makes everything as large as fits.
+    /// </summary>
+    public bool TouchMode { get; set; }
+
     public int MouseY { get; private set; }
 
     public bool Dirty { get; private set; } = true;
@@ -1402,7 +1407,7 @@ public sealed partial class GameUi
 
     private void DrawHelp(UiCanvas canvas)
     {
-        if (!Settings.ButtonHelp || WindowAt(MouseX, MouseY) is not { } window ||
+        if (!Settings.ButtonHelp || TouchMode || WindowAt(MouseX, MouseY) is not { } window ||
             window.RegionAt(MouseX - window.X, MouseY - window.Y) is not { Help: { Length: > 0 } help } region)
         {
             return;

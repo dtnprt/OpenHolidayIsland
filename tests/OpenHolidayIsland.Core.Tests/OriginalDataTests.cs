@@ -1225,4 +1225,46 @@ public sealed class OriginalDataTests
             }
         }
     }
+
+    [Fact]
+    public void Fingers_drag_the_map_pinch_to_zoom_and_tap_buttons()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var ui = new GameUi(root, Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))) { TouchMode = true };
+        ui.SetScreenSize(800, 600);
+        ui.StartScenario(ui.Installation.EnumerateScenarios()[0]);
+        while (ui.Windows[^1] != ui.Main)
+        {
+            ui.Windows[^1].Close();
+        }
+
+        ui.Render();
+        var touch = new TouchInput();
+        var start = (ui.Main!.CenterX, ui.Main.CenterY);
+        touch.Down(ui, 1, 400, 300);
+        touch.Move(ui, 1, 380, 300);
+        touch.Move(ui, 1, 300, 260);
+        touch.Up(ui, 1, 300, 260);
+        Assert.True(ui.Main.CenterX > start.CenterX, "a finger to the left moves the view to the right");
+        Assert.True(ui.Main.CenterY > start.CenterY);
+
+        touch.Down(ui, 1, 350, 300);
+        touch.Down(ui, 2, 450, 300);
+        touch.Move(ui, 1, 300, 300);
+        touch.Move(ui, 2, 500, 300);
+        touch.Up(ui, 1, 300, 300);
+        touch.Up(ui, 2, 500, 300);
+        ui.Main.SettleZoom();
+        Assert.True(ui.Main.Zoom > 1);
+
+        ui.Main.SelectTool(ToolKind.Road);
+        touch.Down(ui, 3, 400, 300);
+        touch.Update(ui, TouchInput.HoldSeconds + 0.1);
+        touch.Up(ui, 3, 400, 300);
+        Assert.Equal(ToolKind.Info, ui.Main.Tool); // holding acts like the right button
+    }
 }

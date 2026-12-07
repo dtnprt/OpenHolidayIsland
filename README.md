@@ -51,6 +51,7 @@ dotnet run -c Release --project src/OpenHolidayIsland.App -- --install=C:\Pfad\z
 | `--scale=N` | feste ganzzahlige Skalierung |
 | `--fullscreen`, `--window` | im Vollbild bzw. im Fenster starten |
 | `--nointro` | Vorspann überspringen |
+| `--touch` | Fingerbedienung (nicht Original): Tippen klickt, Ziehen schiebt die Karte (mit Straße/Abriss: malt), zwei Finger zoomen, langes Drücken bricht das Werkzeug ab; alles so groß wie möglich. Die Maus spielt dabei einen Finger. Auf Touchscreens schaltet sich der Modus beim ersten Finger selbst ein |
 | `--no-update-check` | beim Start nicht nach einer neuen Version suchen (auch in den Optionen abschaltbar; gesendet wird nichts, es wird nur die öffentliche Release-Liste gelesen; Pakete werden per SHA-256 geprüft) |
 | `--screenshot=DATEI` | Fensterinhalt speichern und beenden |
 
@@ -77,10 +78,10 @@ Programm der Disc ab.
 
 `./build-android.sh` baut eine APK nach `dist/android/` (braucht den .NET-Workload `android` und ein Android-SDK; ohne
 Workload im System-.NET z. B. `DOTNET=~/.dotnet/dotnet ./build-android.sh`). Es ist derselbe SDL-Host wie am Rechner;
-Tippen wirkt wie ein Mausklick. Die Spieldaten kommen in den App-Ordner, erreichbar per USB:
+Bedienung wie bei `--touch`. Die Spieldaten kommen in den App-Ordner, erreichbar per USB:
 `Android/data/io.github.dtnprt.openholidayisland/files/OpenHolidayIsland/` – entweder ein Abbild der CD (`.cue` mit
 `.bin`, `.iso`, `.mdf`), das beim Start eingerichtet wird, oder die Ordner der CD als `data/cd-ext`. Auf einem Gerät noch
-nicht erprobt; eine eigene Touch-Bedienung ist in Arbeit.
+nicht erprobt; die Touch-Oberfläche nach Entwurf ist in Arbeit.
 
 ## Bedienung
 

@@ -4,13 +4,14 @@ namespace OpenHolidayIsland.Core.Platform;
 
 /// <summary>
 /// Command line of the game: --install=PATH, --scenario=NAME, --scale=N, --fullscreen, --window, --nointro,
-/// --screenshot=FILE, --import=IMAGE (sets up the data from a disc image first).
+/// --screenshot=FILE, --import=IMAGE (sets up the data from a disc image first), --touch (finger controls; the mouse
+/// acts as a finger).
 /// </summary>
-public sealed record StartOptions(string? Install, string? Scenario, int? Scale, bool NoIntro, string? Screenshot, bool? Fullscreen = null, bool NoUpdateCheck = false, string? Import = null)
+public sealed record StartOptions(string? Install, string? Scenario, int? Scale, bool NoIntro, string? Screenshot, bool? Fullscreen = null, bool NoUpdateCheck = false, string? Import = null, bool Touch = false)
 {
     public const string Usage =
         "OpenHolidayIsland [--install=PFAD] [--scenario=NAME] [--scale=N] [--fullscreen|--window] [--nointro] " +
-        "[--screenshot=DATEI.png] [--no-update-check] [--import=ABBILD.iso|.bin|.cue|.mdf]";
+        "[--screenshot=DATEI.png] [--no-update-check] [--import=ABBILD.iso|.bin|.cue|.mdf] [--touch]";
 
     public static StartOptions Parse(IReadOnlyList<string> arguments)
     {
@@ -29,6 +30,7 @@ public sealed record StartOptions(string? Install, string? Scenario, int? Scale,
             Value("screenshot"),
             arguments.Contains("--fullscreen") ? true : arguments.Contains("--window") ? false : null,
             arguments.Contains("--no-update-check"),
-            Value("import"));
+            Value("import"),
+            arguments.Contains("--touch"));
     }
 }

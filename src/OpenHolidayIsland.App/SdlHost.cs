@@ -24,6 +24,7 @@ internal sealed unsafe class SdlHost : IDisposable
     private readonly StartOptions _options;
     private readonly KeyboardInput _keyboard = new();
     private readonly PointerInput _pointer = new();
+    private readonly TouchInput _touch = new();
     private readonly GamepadInput _gamepad = new();
     private SDL_Gamepad* _pad;
     private (int X, int Y) _warped = (-1, -1);
@@ -51,6 +52,11 @@ internal sealed unsafe class SdlHost : IDisposable
     public static int Run(StartOptions options)
     {
         SDL_SetAppMetadata(AppPaths.ApplicationName, "0.1", "openholidayisland");
+        if (options.Touch)
+        {
+            SDL_SetHint("SDL_MOUSE_TOUCH_EVENTS", "1"); // the mouse plays a finger
+        }
+
         if (!SDL_Init(SDL_InitFlags.SDL_INIT_VIDEO | SDL_InitFlags.SDL_INIT_GAMEPAD))
         {
             Console.Error.WriteLine($"SDL konnte nicht gestartet werden: {SDL_GetError()}");
@@ -137,7 +143,7 @@ internal sealed unsafe class SdlHost : IDisposable
 
         try
         {
-            return new GameUi(install, saves) { SmoothTransitions = true };
+            return new GameUi(install, saves) { SmoothTransitions = true, TouchMode = options.Touch };
         }
         catch (Exception ex)
         {
@@ -243,8 +249,9 @@ internal sealed unsafe class SdlHost : IDisposable
                 SDL_WarpMouseInWindow(_window, (float)(((_warped.X + 0.5) * factor) / _densityX), (float)(((_warped.Y + 0.5) * factor) / _densityY));
             }
 
+            Guard(() => _touch.Update(_ui, seconds));
             Guard(() => _ui.Update(seconds));
-            if (_applied != (_ui.Settings.UiScale, _ui.Settings.Modern, _ui.Settings.LinesPerSizeStep))
+            if (_applied != (_ui.Settings.UiScale, _ui.Settings.Modern, LinesPerStep))
             {
                 Resize(); // another size or look was chosen in the options
             }
@@ -393,12 +400,12 @@ internal sealed unsafe class SdlHost : IDisposable
             case SDL_EventType.SDL_EVENT_WINDOW_FOCUS_LOST:
                 _keyboard.ReleaseAll(_ui);
                 break;
-            case SDL_EventType.SDL_EVENT_MOUSE_MOTION:
+            case SDL_EventType.SDL_EVENT_MOUSE_MOTION when FromMouse(e.motion.which):
                 var (mx, my) = ToScreen(e.motion.x, e.motion.y);
                 _ui.PointerMove(mx, my);
                 break;
-            case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN:
-            case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP:
+            case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN when FromMouse(e.button.which):
+            case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP when FromMouse(e.button.which):
                 HandleButton(e.button);
                 break;
             case SDL_EventType.SDL_EVENT_MOUSE_WHEEL:
@@ -412,6 +419,14 @@ internal sealed unsafe class SdlHost : IDisposable
                     e.wheel.y,
                     (modifiers & (SDL_Keymod.SDL_KMOD_CTRL | SDL_Keymod.SDL_KMOD_GUI)) != 0,
                     (modifiers & SDL_Keymod.SDL_KMOD_SHIFT) != 0);
+                break;
+            case SDL_EventType.SDL_EVENT_FINGER_DOWN:
+            case SDL_EventType.SDL_EVENT_FINGER_MOTION:
+            case SDL_EventType.SDL_EVENT_FINGER_UP:
+                HandleFinger(e.Type, e.tfinger);
+                break;
+            case SDL_EventType.SDL_EVENT_FINGER_CANCELED:
+                _touch.Cancel(_ui);
                 break;
             case SDL_EventType.SDL_EVENT_PINCH_BEGIN:
                 _pointer.PinchBegin();
@@ -516,6 +531,45 @@ internal sealed unsafe class SdlHost : IDisposable
         }
     }
 
+    /// <summary>
+    /// Mouse events that SDL makes from fingers are left out (the fingers come on their own), and with --touch so
+    /// are those of the real mouse, which then arrive as a finger.
+    /// </summary>
+    private bool FromMouse(SDL_MouseID which) => which != SDL_TOUCH_MOUSEID && !_options.Touch;
+
+    private void HandleFinger(SDL_EventType type, SDL_TouchFingerEvent finger)
+    {
+        if (!_ui.TouchMode)
+        {
+            _ui.TouchMode = true;
+            Resize(); // larger for fingers
+        }
+
+        int width, height;
+        if (!SDL_GetWindowSize(_window, &width, &height))
+        {
+            return;
+        }
+
+        var (x, y) = ToScreen(finger.x * width, finger.y * height);
+        var id = (long)finger.fingerID;
+        switch (type)
+        {
+            case SDL_EventType.SDL_EVENT_FINGER_DOWN:
+                _touch.Down(_ui, id, x, y);
+                break;
+            case SDL_EventType.SDL_EVENT_FINGER_MOTION:
+                _touch.Move(_ui, id, x, y);
+                break;
+            default:
+                _touch.Up(_ui, id, x, y);
+                break;
+        }
+    }
+
+    /// <summary>Fingers want everything as large as the original screen allows.</summary>
+    private int LinesPerStep => _ui.TouchMode ? 1 : _ui.Settings.LinesPerSizeStep;
+
     private void UpdateTextInput()
     {
         var wanted = KeyboardInput.IsTyping(_ui);
@@ -549,7 +603,7 @@ internal sealed unsafe class SdlHost : IDisposable
 
         _densityX = (double)pixelWidth / width;
         _densityY = (double)pixelHeight / height;
-        _applied = (_ui.Settings.UiScale, _ui.Settings.Modern, _ui.Settings.LinesPerSizeStep);
+        _applied = (_ui.Settings.UiScale, _ui.Settings.Modern, LinesPerStep);
         _view = ViewScaling.Fit(pixelWidth, pixelHeight, _options.Scale, _applied.Wanted, _applied.Modern, _applied.Lines);
         _ui.PixelScale = _view.Factor; // the modern interface renders in display pixels
         _ui.ScaleChoices = _options.Scale is null ? ViewScaling.Choices(pixelWidth, pixelHeight) : [];
