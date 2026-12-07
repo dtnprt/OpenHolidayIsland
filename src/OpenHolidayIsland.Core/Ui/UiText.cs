@@ -254,6 +254,23 @@ public static partial class UiText
         ("flach", "flat"), ("bergig", "hilly"), ("wenig", "little"), ("viel", "much"), ("mittel", "medium"),
         ("leicht", "easy"), ("schwer", "hard"),
         ("gut", "good"), ("schlecht", "poor"), ("leer", "empty"), ("voll", "full"), ("neu", "new"), ("verfallen", "decayed"),
+        // debug menu
+        ("Anzeige", "Display"), ("Auto-Save: aufbewahrte Stände", "Auto-save: kept saves"), ("Spielgeschwindigkeit (0..1)", "Game speed (0..1)"),
+        ("Auto-Größe: Bildzeilen je Stufe", "Auto size: lines per step"), ("Film: Tiefe der Zeilen", "Film: depth of lines"),
+        ("Film: Helligkeit mit Zeilen", "Film: brightness with lines"), ("Film: Zeilen ab Punkten je Zeile", "Film: lines from pixels per line"),
+        ("Touchpad: Punkte je Raste", "Touchpad: points per notch"), ("Spielstand", "Game state"), ("Werbestufe", "Advertising level"),
+        ("Versichert (0/1)", "Insured (0/1)"), ("Wirtschaft", "Economy"), ("Währungsfaktor", "Currency factor"),
+        ("Werbungskosten-Faktor", "Advertising cost factor"), ("Kreditschritt", "Loan step"), ("Höchstschuld (Grundwert)", "Maximum debt (base)"),
+        ("Fundament", "Foundation"), ("Gewerbe", "Business"), ("Regeln", "Rules"), ("Gegner: Züge je Tag", "Opponents: moves per day"),
+        ("Gegner: kleinste Insel", "Opponents: smallest island"), ("Gegner: Felder je Straßenstück", "Opponents: fields per road piece"),
+        ("Gegner: Lagewert für Häuser", "Opponents: location for houses"), ("Auktion: Pause vor dem Aufruf", "Auction: pause before the call"),
+        ("Auktion: Aufruf 1 zu N", "Auction: call 1 in N"), ("Auktion: Gebot 1 zu N", "Auction: bid 1 in N"),
+        ("Sabotage: Fehlschlag %", "Sabotage: failure %"), ("Sabotage: Rufverlust", "Sabotage: loss of reputation"),
+        ("Sabotage: Lagewirkung", "Sabotage: effect on location"), ("Sabotage: Hai-Umkreis", "Sabotage: shark radius"),
+        ("Wettbewerb: Lagewirkung", "Contest: effect on location"), ("Erdbeben: Einschläge", "Earthquake: hits"),
+        ("Ölpest: Lagewirkung", "Oil slick: effect on location"), ("Ölpest: Umkreis", "Oil slick: radius"),
+        ("Ziel Weltwunder: Auslastung %", "Wonder goal: occupancy %"), ("Gewichte", "Weights"), ("Klassenmischung: Teiler", "Class mix: divisor"),
+        ("Debug", "Debug"), ("Auf", "Up"), ("Shift: 10-fach · nicht gespeichert", "Shift: tenfold · not saved"), ("alt", "old"),
         ("fehlt", "is missing"), ("fehlen", "are missing"), ("beträgt", "amounts to"), ("NEU", "NEW"),
     ];
 
@@ -292,6 +309,10 @@ public static partial class UiText
         ("Szenario {0}", "Scenario {0}"), ("{0} Januar {1}  ·  {2}", "{0} January {1}  ·  {2}"),
         ("Einstellungen nicht gespeichert: {0}", "Settings not saved: {0}"), ("Einstellungen nicht lesbar: {0}", "Settings not readable: {0}"),
         ("High-Score nicht gespeichert: {0}", "High score not saved: {0}"),
+        ("Gegner {0}: Guthaben", "Opponent {0}: balance"), ("Gegner {0}: Schulden", "Opponent {0}: debts"),
+        ("Verfall % im Monat: {0}", "Decay % a month: {0}"), ("Preisklasse {0}, Mietklasse {1}", "Price class {0}, rent class {1}"),
+        ("{0}: Preis", "{0}: price"), ("{0}: Unterhalt", "{0}: upkeep"), ("{0}: Kapazität", "{0}: capacity"),
+        ("{0}: Bauzeit (Tage)", "{0}: construction time (days)"),
     ];
 
     private static readonly List<(System.Text.RegularExpressions.Regex Pattern, string English)> Patterns = Compile();

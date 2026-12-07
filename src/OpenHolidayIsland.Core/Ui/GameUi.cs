@@ -44,6 +44,7 @@ public sealed partial class GameUi
         Installation = GameDataInstallation.Open(installPath);
         Assets = new UiAssets(Installation);
         Font = LegacyFont.Load(Assets);
+        PlayerName = Assets.Text("NAMEN.TXT", 1, PlayerName); // Spieler1, in English Player1
         UiText.UseEnglish(
             Assets.TextAfter("SONSTIGE.TXT", "_TXTLaden_", 1, "Laden") == "Load",
             Assets.TextAfter("HAUPTSCH.TXT", "TextWaehrung=", 1, "DM"));
