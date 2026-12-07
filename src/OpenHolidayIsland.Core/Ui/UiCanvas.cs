@@ -137,6 +137,43 @@ public readonly partial struct UiCanvas
         }
     }
 
+    /// <summary>
+    /// Copies an opaque picture of <paramref name="pixelsPerUnit"/> pixels per unit enlarged by <paramref name="factor"/>,
+    /// its upper left corner at (<paramref name="x"/>, <paramref name="y"/>) units, nearest pixel; uncovered pixels get
+    /// <paramref name="fill"/>. Used for the frames of an animated zoom.
+    /// </summary>
+    public void CopyEnlarged(RgbaImage image, double pixelsPerUnit, double factor, double x, double y, UiColor fill)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        var area = Pixels(_clip);
+        var step = pixelsPerUnit / (factor * Scale); // image pixels per target pixel
+        var left = (_originX + x) * Scale;
+        var top = (_originY + y) * Scale;
+        for (var ty = area.Y; ty < area.Bottom; ty++)
+        {
+            var sy = (int)Math.Floor((ty + 0.5 - top) * step);
+            var row = Target.Pixels.AsSpan(((ty * Target.Width) + area.X) * 4, area.Width * 4);
+            for (var tx = 0; tx < area.Width; tx++)
+            {
+                var sx = (int)Math.Floor((area.X + tx + 0.5 - left) * step);
+                var d = tx * 4;
+                if (sx >= 0 && sy >= 0 && sx < image.Width && sy < image.Height)
+                {
+                    var o = ((sy * image.Width) + sx) * 4;
+                    row[d] = image.Pixels[o];
+                    row[d + 1] = image.Pixels[o + 1];
+                    row[d + 2] = image.Pixels[o + 2];
+                }
+                else
+                {
+                    (row[d], row[d + 1], row[d + 2]) = (fill.R, fill.G, fill.B);
+                }
+
+                row[d + 3] = 255;
+            }
+        }
+    }
+
     /// <summary>Copies an opaque picture of one pixel per unit to (x, y), quickly.</summary>
     public void CopyOpaque(RgbaImage image, int sourceX, int sourceY, int x, int y)
     {

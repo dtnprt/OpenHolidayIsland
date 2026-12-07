@@ -602,6 +602,9 @@ public sealed partial class GameUi
 
     private void ResetWindows()
     {
+        _shown.Clear();
+        _fadingIn.Clear();
+        _fadingOut.Clear();
         _windows.Clear();
         _instances.Clear();
         _pressed = null;
@@ -656,6 +659,11 @@ public sealed partial class GameUi
 
     public void Close(UiWindow window)
     {
+        if (_windows.Contains(window))
+        {
+            FadeOut(window);
+        }
+
         _windows.Remove(window);
         if (window is OptionsWindow)
         {
@@ -1108,6 +1116,7 @@ public sealed partial class GameUi
     public void Update(double seconds)
     {
         PollUpdates();
+        AdvanceFades(seconds);
         // the tune of the end of the game lasts as long as its form and film are on screen
         if (_endMusic.Length > 0 && !IsOpen<FinalWindow>() && !IsOpen<MovieWindow>())
         {
@@ -1240,14 +1249,21 @@ public sealed partial class GameUi
         var windows = _windows.ToArray();
         foreach (var window in windows.Skip(Math.Max(0, Array.FindLastIndex(windows, w => w.CoversScreen))))
         {
+            var fade = FadeOf(window);
+            var before = Before(window, fade, out var pixels);
             if (Settings.Modern && window.Floating && window is not MainWindow)
             {
                 canvas.Shadow(window.Bounds, Theme.Radius, 16, 120);
             }
 
             window.Paint(canvas);
+            if (before is not null)
+            {
+                MixBack(before, pixels, fade);
+            }
         }
 
+        DrawGhosts();
         DrawHelp(canvas);
         Dirty = false;
         return _frame;

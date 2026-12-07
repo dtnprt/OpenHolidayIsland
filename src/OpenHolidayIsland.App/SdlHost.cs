@@ -99,7 +99,7 @@ internal sealed unsafe class SdlHost : IDisposable
 
         try
         {
-            return new GameUi(install, saves);
+            return new GameUi(install, saves) { SmoothTransitions = true };
         }
         catch (Exception ex)
         {

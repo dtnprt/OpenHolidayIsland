@@ -543,15 +543,18 @@ public sealed class OriginalDataTests
         var pointer = new PointerInput();
         var start = ui.Main!.CenterY;
         pointer.Wheel(ui, 400, 300, 0, -1, control: false, shift: false);
+        ui.Main!.SettleZoom();
         Assert.True(ui.Main.CenterY > start);
         Assert.Equal(1, ui.Main.Zoom);
 
         ui.Settings.WheelZooms = true;
         start = ui.Main.CenterY;
         pointer.Wheel(ui, 400, 300, 0, 1, control: false, shift: false);
+        ui.Main!.SettleZoom();
         Assert.Equal(1.5, ui.Main.Zoom);
         start = ui.Main.CenterY;
         pointer.Wheel(ui, 400, 300, 0, -1, control: true, shift: false);
+        ui.Main!.SettleZoom();
         Assert.Equal(1.5, ui.Main.Zoom);
         Assert.True(ui.Main.CenterY > start);
     }
@@ -661,10 +664,13 @@ public sealed class OriginalDataTests
         var pointer = new PointerInput();
         var main = ui.Main!;
         pointer.Wheel(ui, 320, 240, 0, 1, control: true, shift: false);
+        ui.Main!.SettleZoom();
         Assert.True(main.Zoom > 1);
         pointer.Wheel(ui, 320, 240, 0, -0.5, control: true, shift: false);
+        ui.Main!.SettleZoom();
         Assert.True(main.Zoom > 1);
         pointer.Wheel(ui, 320, 240, 0, -0.5, control: true, shift: false);
+        ui.Main!.SettleZoom();
         Assert.Equal(1, main.Zoom);
     }
 
@@ -818,6 +824,59 @@ public sealed class OriginalDataTests
                 ui.KeyDown(UiKey.Escape);
                 Assert.False(ui.IsOpen<CreditsWindow>());
             }
+        }
+        finally
+        {
+            if (Directory.Exists(saves))
+            {
+                Directory.Delete(saves, true);
+            }
+        }
+    }
+
+    [Fact]
+    public void Modern_windows_fade_and_the_zoom_glides_only_in_the_game()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var saves = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        try
+        {
+            var ui = new GameUi(root, saves) { SmoothTransitions = true };
+            ui.StartScenario(ui.Installation.EnumerateScenarios()[0]);
+            ui.Settings.Modern = true;
+            ui.Settings.Animations = true;
+            var plain = ui.Render().Pixels.ToArray();
+
+            ui.Open(() => new CreditsWindow(ui));
+            var first = ui.Render().Pixels.ToArray();
+            Assert.True(ui.Transitioning);
+            ui.Update(1); // the fade is over
+            Assert.False(ui.Transitioning);
+            var full = ui.Render().Pixels.ToArray();
+            Assert.NotEqual(first, full); // the first frame was still fading in
+
+            ui.KeyDown(UiKey.Escape);
+            Assert.False(ui.IsOpen<CreditsWindow>());
+            Assert.True(ui.Transitioning);
+            Assert.NotEqual(plain, ui.Render().Pixels.ToArray()); // its picture fades out
+            ui.Update(1);
+            Assert.False(ui.Transitioning);
+
+            var main = ui.Main!;
+            main.ZoomBy(1);
+            Assert.Equal(1, main.Zoom); // still gliding
+            ui.Render();
+            for (var i = 0; i < 60; i++)
+            {
+                ui.Update(1.0 / 60);
+                ui.Render();
+            }
+
+            Assert.Equal(1.5, main.Zoom);
         }
         finally
         {

@@ -46,6 +46,10 @@ public sealed partial class MainWindow : UiWindow
     private readonly GameState _state;
     private RgbaImage? _layer;
     private (int X, int Y, double Zoom, bool Owner, int Figures, MapLayer Layer, DateOnly Day)? _layerKey;
+    private double _layerDetail;
+
+    // Shown where an enlarged picture of the map does not reach while the zoom glides.
+    private static readonly UiColor Sea = new(36, 92, 168);
     private readonly IsoMapRenderer _renderer;
     private readonly List<(int Row, int Col, string Text, double Left)> _popups = [];
     private (int Row, int Col) _lastPainted = (-1, -1);
@@ -106,9 +110,10 @@ public sealed partial class MainWindow : UiWindow
     public void ZoomBy(int steps, int? screenX = null, int? screenY = null)
     {
         var index = 0;
+        var current = _zooming ? _zoomTarget : Zoom;
         for (var i = 0; i < ZoomLevels.Count; i++)
         {
-            if (ZoomLevels[i] <= Zoom + 0.001)
+            if (ZoomLevels[i] <= current + 0.001)
             {
                 index = i;
             }
@@ -120,23 +125,77 @@ public sealed partial class MainWindow : UiWindow
     public void SetZoom(double zoom, int? screenX = null, int? screenY = null)
     {
         zoom = Math.Clamp(zoom, ZoomLevels[0], ZoomLevels[^1]);
-        if (zoom == Zoom)
+        if (zoom == (_zooming ? _zoomTarget : Zoom))
         {
             return;
         }
 
         var dx = (screenX ?? (MapArea.X + (MapArea.Width / 2))) - MapArea.X - (MapArea.Width / 2.0);
         var dy = (screenY ?? (MapArea.Y + (MapArea.Height / 2))) - MapArea.Y - (MapArea.Height / 2.0);
+        Ui.ShowMessage($"Zoom {Math.Round(zoom / Ui.MapEnlargement * 100)} %");
+        if (Modern && Ui.SmoothTransitions && Ui.Settings.Animations && _layer is not null)
+        {
+            // glides there in Update (not in the original)
+            _zoomTarget = zoom;
+            _zoomAnchor = (dx, dy);
+            _zooming = true;
+            Ui.Invalidate();
+            return;
+        }
+
+        _zooming = false;
+        ZoomAround(zoom, dx, dy);
+    }
+
+    // Zoom and centre so that the world point at (dx, dy) from the middle of the map stays where it is.
+    private void ZoomAround(double zoom, double dx, double dy)
+    {
         var worldX = CenterX + (dx / Zoom);
         var worldY = CenterY + (dy / Zoom);
         Zoom = zoom;
         SetCenter(worldX - (dx / zoom), worldY - (dy / zoom));
-        Ui.ShowMessage($"Zoom {Math.Round(zoom / Ui.MapEnlargement * 100)} %");
+    }
+
+    private bool _zooming;
+    private double _zoomTarget;
+    private (double X, double Y) _zoomAnchor;
+
+    /// <summary>Seconds in which an animated zoom covers about two thirds of the way.</summary>
+    private const double ZoomGlide = 0.06;
+
+    /// <summary>Ends a gliding zoom at its goal at once.</summary>
+    public void SettleZoom()
+    {
+        if (_zooming)
+        {
+            _zooming = false;
+            ZoomAround(_zoomTarget, _zoomAnchor.X, _zoomAnchor.Y);
+        }
+    }
+
+    private void GlideZoom(double seconds)
+    {
+        if (!_zooming)
+        {
+            return;
+        }
+
+        var from = Math.Log(Zoom);
+        var to = Math.Log(_zoomTarget);
+        var next = from + ((to - from) * (1 - Math.Exp(-seconds / ZoomGlide)));
+        if (Math.Abs(to - next) < 0.01 || !Modern)
+        {
+            _zooming = false;
+            next = to;
+        }
+
+        ZoomAround(_zooming ? Math.Exp(next) : _zoomTarget, _zoomAnchor.X, _zoomAnchor.Y);
     }
 
     /// <summary>Follows a change of the interface size around the centre of the view.</summary>
     internal void Rescale(double change)
     {
+        _zooming = false;
         Zoom = Math.Clamp(Zoom * change, ZoomLevels[0], ZoomLevels[^1]);
         Ui.Invalidate();
     }
@@ -168,6 +227,7 @@ public sealed partial class MainWindow : UiWindow
     /// <summary>Puts the view back where it was (after undoing), without the zoom message.</summary>
     internal void RestoreView(double x, double y, double zoom)
     {
+        _zooming = false;
         Zoom = Math.Clamp(zoom, ZoomLevels[0], ZoomLevels[^1]);
         SetCenter(x, y);
     }
@@ -205,6 +265,7 @@ public sealed partial class MainWindow : UiWindow
 
     public override void Update(double seconds)
     {
+        GlideZoom(seconds);
         Rest(seconds);
         for (var i = _popups.Count - 1; i >= 0; i--)
         {
@@ -618,6 +679,14 @@ public sealed partial class MainWindow : UiWindow
             _layerKey = null;
         }
 
+        // While the zoom glides the last picture is enlarged; the map is drawn anew when it has arrived.
+        if (_zooming && _layerKey is { } last && last.Zoom != Zoom && _layerDetail > 0)
+        {
+            var factor = Zoom / last.Zoom;
+            canvas.CopyEnlarged(_layer, _layerDetail, factor, (last.X - vx) * Zoom, (last.Y - vy) * Zoom, Sea);
+            return;
+        }
+
         if (_layerKey != key)
         {
             _renderer.ShowOwnership = key.Item4;
@@ -625,6 +694,7 @@ public sealed partial class MainWindow : UiWindow
             var items = _renderer.Collect(vx, vy, (int)Math.Ceiling(area.Width / Zoom), (int)Math.Ceiling(area.Height / Zoom));
             DrawLayer(new UiCanvas(_layer, detail), area, items, vx, vy);
             _layerKey = key;
+            _layerDetail = detail;
         }
 
         if (detail == 1)
