@@ -886,4 +886,43 @@ public sealed class OriginalDataTests
             }
         }
     }
+
+    [Fact]
+    public void The_news_is_spoken_after_the_jingle_by_the_speaker_of_its_variant()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var saves = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        try
+        {
+            var ui = new GameUi(root, saves);
+            ui.StartScenario(ui.Installation.EnumerateScenarios()[0]);
+            var sounds = new List<string>();
+            ui.SoundRequested += sounds.Add;
+            var item = new NewsItem(ui.State!.Date, 5, 1, default, -1, NewsOffer.None, 0);
+            ui.Open(() => new NewsWindow(ui)).Show(item);
+            Assert.Equal(["NEWSKURZ"], sounds);
+            Assert.True(ui.SoundSeconds("NEWSKURZ") > 0);
+            for (var i = 0; i < 300; i++)
+            {
+                ui.Update(1.0 / 30);
+                ui.Render();
+            }
+
+            Assert.Equal(["NEWSKURZ", "SPRADEU2/oelpest"], sounds);
+
+            ui.Settings.Speech = false;
+            Assert.Equal(0, ui.SpeakNews(item));
+        }
+        finally
+        {
+            if (Directory.Exists(saves))
+            {
+                Directory.Delete(saves, true);
+            }
+        }
+    }
 }

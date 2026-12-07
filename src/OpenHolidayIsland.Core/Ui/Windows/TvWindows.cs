@@ -181,6 +181,26 @@ public sealed partial class NewsWindow : UiWindow
         ["Xsageldw"] = "SAGELDWE",
     };
 
+    // The speaker's face (TVANIM.BMP, 1048:1c41): mouths of 40x16 in the upper row, eyes of 40x20 below.
+    private const int FaceWidth = 40;
+    private const int MouthX = 242;
+    private const int MouthY = 117;
+    private const int MouthHeight = 16;
+    private const int MouthCount = 5;
+    private const int EyesX = 243;
+    private const int EyesY = 91;
+    private const int EyesHeight = 20;
+
+    // The interval of the original's timer is not known.
+    private const double FaceTick = 0.12;
+
+    private readonly Random _face = new();
+    private double _faceClock;
+    private int _mouth;
+    private int _eyes;
+    private double _untilSpeech; // the jingle plays first
+    private double _talking;
+
     private NewsItem? _item;
     private MoviePlayer? _player;
     private int _index;
@@ -208,6 +228,13 @@ public sealed partial class NewsWindow : UiWindow
         _answered = false;
         StartFilm();
         Ui.PlaySound("NEWSKURZ");
+        _talking = 0;
+        _untilSpeech = Ui.Settings.Sounds ? Ui.SoundSeconds("NEWSKURZ") : 0;
+        if (_player is not null)
+        {
+            _untilSpeech = -1; // a film speaks for itself
+        }
+
         Ui.Invalidate();
     }
 
@@ -215,6 +242,38 @@ public sealed partial class NewsWindow : UiWindow
     {
         if (_player is { Finished: false } && _player.Advance(seconds))
         {
+            Ui.Invalidate();
+        }
+
+        if (_untilSpeech >= 0 && (_untilSpeech -= seconds) < 0 && _item is not null && _player is null)
+        {
+            _talking = Ui.SpeakNews(_item);
+        }
+
+        _talking = Math.Max(0, _talking - seconds);
+        AnimateFace(seconds);
+    }
+
+    // 1048:1c41: while the speech plays the mouth takes one of five shapes at random, else it is closed; now and
+    // then (1 in 20) the eyes blink with one of three pictures.
+    private void AnimateFace(double seconds)
+    {
+        if (!Ui.Settings.Animations || _player is not null)
+        {
+            return;
+        }
+
+        _faceClock += seconds;
+        if (_faceClock < FaceTick)
+        {
+            return;
+        }
+
+        _faceClock %= FaceTick;
+        var (mouth, eyes) = (_talking > 0 ? _face.Next(MouthCount) : 0, _face.Next(20) == 1 ? _face.Next(3) + 1 : 0);
+        if ((mouth, eyes) != (_mouth, _eyes))
+        {
+            (_mouth, _eyes) = (mouth, eyes);
             Ui.Invalidate();
         }
     }
@@ -270,6 +329,7 @@ public sealed partial class NewsWindow : UiWindow
         _item = Ui.News[_index];
         _answered = true; // old offers have expired
         StartFilm();
+        _untilSpeech = _player is null && _talking <= 0 ? 0 : -1;
     }
 
     protected override void OnPaint(UiCanvas canvas)
@@ -329,6 +389,9 @@ public sealed partial class NewsWindow : UiWindow
     private void PaintStudio(UiCanvas canvas, int height)
     {
         canvas.DrawPart(Ui.Assets.Image("TVBILD"), 0, 0, StudioWidth, height, 0, 0);
+        var face = Ui.Assets.Image("TVANIM");
+        canvas.DrawPart(face, _mouth * FaceWidth, 0, FaceWidth, Math.Min(MouthHeight, height - MouthY), MouthX, MouthY);
+        canvas.DrawPart(face, _eyes * FaceWidth, MouthHeight, FaceWidth, Math.Min(EyesHeight, height - EyesY), EyesX, EyesY);
         if (_player is null && _item is not null && Picture(Ui, _item.Group) is { } picture)
         {
             canvas.DrawPart(picture, 0, 0, PictureSize, PictureSize, PictureX, PictureY);

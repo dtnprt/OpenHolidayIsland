@@ -220,6 +220,56 @@ public sealed partial class GameUi
         }
     }
 
+    /// <summary>
+    /// Speaks a news item: SOUNNAME.DAT names the line of its group (or "kein"), the folder SPRADEU1-3 follows
+    /// the item's variant (1048:0e10: field +0x10 mod 3). Returns the seconds it lasts, 0 if nothing is said.
+    /// </summary>
+    public double SpeakNews(NewsItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        var line = Assets.DataLine("SOUNNAME.DAT", item.Group).Trim();
+        if (!Settings.Speech || !line.EndsWith(".wav", StringComparison.OrdinalIgnoreCase))
+        {
+            return 0;
+        }
+
+        var name = $"SPRADEU{(item.Variant % 3) + 1}/{line[..^4]}";
+        var seconds = SoundSeconds(name);
+        if (seconds > 0)
+        {
+            SoundRequested?.Invoke(name);
+        }
+
+        return seconds;
+    }
+
+    /// <summary>The length of a sound (a name as for <see cref="SoundRequested"/>), 0 if there is none.</summary>
+    public double SoundSeconds(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        if (_soundSeconds.TryGetValue(name, out var known))
+        {
+            return known;
+        }
+
+        var path = Installation.RootPrefix + (name.Contains('/', StringComparison.Ordinal) ? name : "SOUND/" + name) + ".WAV";
+        var seconds = 0.0;
+        try
+        {
+            using var stream = Installation.Files.OpenRead(path);
+            var wave = PcmAudio.ReadWave(stream);
+            seconds = (double)wave.Samples.Length / Math.Max(1, wave.Channels) / Math.Max(1, wave.SampleRate);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+        }
+
+        _soundSeconds[name] = seconds;
+        return seconds;
+    }
+
+    private readonly Dictionary<string, double> _soundSeconds = new(StringComparer.OrdinalIgnoreCase);
+
     public void ShowMessage(string text)
     {
         Message = text;
