@@ -61,13 +61,15 @@ public sealed partial class NewsWindow
         }
         else
         {
-            if (Ui.News.Count > 1)
-            {
-                ModernButton(canvas, new UiRect(16, buttons, 90, 30), "‹ Älter", () => Browse(1), enabled: _index < Ui.News.Count - 1);
-                ModernButton(canvas, new UiRect(Width - 106, buttons, 90, 30), "Neuer ›", () => Browse(-1), enabled: _index > 0);
-            }
-
-            ModernButton(canvas, new UiRect((Width - 110) / 2, buttons, 110, 30), "OK", Close, tint: Theme.Accent);
+            // four in a row: older, the place, OK, newer
+            const int gap = 8;
+            var width = (Width - 32 - (3 * gap)) / 4;
+            UiRect Slot(int i) => new(16 + (i * (width + gap)), buttons, width, 30);
+            var many = Ui.News.Count > 1;
+            ModernButton(canvas, Slot(0), "‹ Älter", () => Browse(1), enabled: many && _index < Ui.News.Count - 1);
+            ModernButton(canvas, Slot(1), ShowingPlace ? "Zurück" : "Ort zeigen", ShowPlace, enabled: _item?.Place is not null);
+            ModernButton(canvas, Slot(2), "OK", Close, tint: Theme.Accent);
+            ModernButton(canvas, Slot(3), "Neuer ›", () => Browse(-1), enabled: many && _index > 0);
         }
     }
 }

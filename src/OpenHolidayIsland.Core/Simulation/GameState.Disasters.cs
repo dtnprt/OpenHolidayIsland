@@ -23,7 +23,8 @@ public sealed partial class GameState
     {
         var damage = 0L;
         var oil = new MapPoint(0, 0);
-        Publish(e.MessageBefore, e.Kind, -1);
+        var coast = e.MessageBefore == OilNews ? FindCoast() : null;
+        Publish(e.MessageBefore, e.Kind, -1, coast);
         switch (e.MessageBefore)
         {
             case FloodNews:
@@ -49,7 +50,7 @@ public sealed partial class GameState
                 MapChanged?.Invoke();
                 break;
             case OilNews:
-                if (FindCoast() is { } coast)
+                if (coast is not null)
                 {
                     oil = coast;
                     Location.Influence(oil.Row, oil.Col, Tuning.OilLocation, radius: Tuning.OilRadius);
@@ -71,7 +72,7 @@ public sealed partial class GameState
     /// <summary>The all-clear: the insurance pays and the oil is gone.</summary>
     private void Recover(EventDefinition e, ScheduledEvent due)
     {
-        Publish(e.Message, e.Kind, -1);
+        Publish(e.Message, e.Kind, -1, e.MessageBefore == OilNews && due.Row > 0 ? new MapPoint(due.Row, due.Col) : null);
         if (e.MessageBefore == OilNews && due.Row > 0)
         {
             Location.Influence(due.Row, due.Col, Tuning.OilLocation, remove: true, radius: Tuning.OilRadius);

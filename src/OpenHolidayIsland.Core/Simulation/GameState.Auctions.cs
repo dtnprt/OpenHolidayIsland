@@ -60,7 +60,7 @@ public sealed partial class GameState
             Col = building.Col,
             Cost = SalePrice(building.Info),
         });
-        Publish(SaleNews, EventKind.PlayerSells, building.Type);
+        Publish(SaleNews, EventKind.PlayerSells, building.Type, new MapPoint(building.Row, building.Col));
         return true;
     }
 
@@ -90,7 +90,7 @@ public sealed partial class GameState
             return; // pulled down in the meantime
         }
 
-        var news = new NewsItem(Date, SaleNews, _random.Next(3), EventKind.PlayerSells, building.Type, NewsOffer.Auction, due.Cost);
+        var news = new NewsItem(Date, SaleNews, _random.Next(3), EventKind.PlayerSells, building.Type, NewsOffer.Auction, due.Cost, new MapPoint(building.Row, building.Col));
         var auction = new Auction(news, AuctionKind.Sale, due.Cost, RivalLimits(due.Cost, AuctionKind.Sale, due.Owner), _random)
         {
             Tuning = Tuning,

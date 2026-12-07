@@ -81,7 +81,7 @@ public sealed partial class GameState
         }
         else if (days == report)
         {
-            Publish(group, EventKind.Contest, stadium.Type);
+            Publish(group, EventKind.Contest, stadium.Type, new MapPoint(stadium.Row, stadium.Col));
         }
         else if (days == empty)
         {

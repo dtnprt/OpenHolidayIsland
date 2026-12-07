@@ -10,9 +10,10 @@ public enum NewsOffer
 
 /// <summary>
 /// A news item. <paramref name="Group"/> selects text, picture and film; <paramref name="Subject"/> is the
-/// building type concerned (-1 if none), for a bankruptcy the owner.
+/// building type concerned (-1 if none), for a bankruptcy the owner. <paramref name="Place"/> is the cell the
+/// television's eye shows (news record +0x114, 1048:27fc), if the item has one.
 /// </summary>
-public sealed record NewsItem(DateOnly Date, int Group, int Variant, EventKind Kind, int Subject, NewsOffer Offer, long Cost)
+public sealed record NewsItem(DateOnly Date, int Group, int Variant, EventKind Kind, int Subject, NewsOffer Offer, long Cost, MapPoint? Place = null)
 {
     /// <summary>The building type the item is about, or -1.</summary>
     public int BuildingType => Kind == EventKind.Bankruptcy ? -1 : Subject;
@@ -337,6 +338,6 @@ public sealed partial class GameState
         }
     }
 
-    private void Publish(int group, EventKind kind, int subject) =>
-        NewsPublished?.Invoke(new NewsItem(Date, group, _random.Next(3), kind, subject, NewsOffer.None, 0));
+    private void Publish(int group, EventKind kind, int subject, MapPoint? place = null) =>
+        NewsPublished?.Invoke(new NewsItem(Date, group, _random.Next(3), kind, subject, NewsOffer.None, 0, place));
 }

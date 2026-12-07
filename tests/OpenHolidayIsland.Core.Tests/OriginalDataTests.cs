@@ -925,4 +925,51 @@ public sealed class OriginalDataTests
             }
         }
     }
+
+    [Fact]
+    public void The_eye_of_the_television_shows_the_place_of_the_news_and_goes_back()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var saves = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        try
+        {
+            var ui = new GameUi(root, saves);
+            ui.StartScenario(ui.Installation.EnumerateScenarios()[0]);
+            var main = ui.Main!;
+            var before = (main.CenterX, main.CenterY);
+            var item = new NewsItem(ui.State!.Date, 5, 0, default, -1, NewsOffer.None, 0, new MapPoint(200, 40));
+            foreach (var modern in new[] { false, true })
+            {
+                ui.Settings.Modern = modern;
+                var tv = ui.Open(() => new NewsWindow(ui));
+                tv.Show(item);
+                ui.Render();
+                ui.KeyDown(UiKey.Enter); // the eye
+                Assert.True(tv.ShowingPlace);
+                Assert.NotEqual(before, (main.CenterX, main.CenterY));
+                ui.Render();
+                tv.ShowPlace();
+                Assert.False(tv.ShowingPlace);
+                Assert.Equal(before, (main.CenterX, main.CenterY));
+                ui.KeyDown(UiKey.Escape);
+                Assert.False(ui.IsOpen<NewsWindow>());
+            }
+
+            // without a place Enter switches off
+            ui.Open(() => new NewsWindow(ui)).Show(item with { Place = null });
+            ui.KeyDown(UiKey.Enter);
+            Assert.False(ui.IsOpen<NewsWindow>());
+        }
+        finally
+        {
+            if (Directory.Exists(saves))
+            {
+                Directory.Delete(saves, true);
+            }
+        }
+    }
 }

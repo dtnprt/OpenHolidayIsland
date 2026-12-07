@@ -201,6 +201,9 @@ public sealed partial class NewsWindow : UiWindow
     private double _untilSpeech; // the jingle plays first
     private double _talking;
 
+    // The view before the eye showed the place (the original keeps the view of the moment the news came, +0x118).
+    private (double X, double Y)? _viewBefore;
+
     private NewsItem? _item;
     private MoviePlayer? _player;
     private int _index;
@@ -287,14 +290,52 @@ public sealed partial class NewsWindow : UiWindow
         base.Close();
     }
 
+    // 1048:26f6: Escape and space switch off, the arrows go through the news, Enter is the eye.
     public override bool Key(UiKey key)
     {
-        if (key is UiKey.Escape or UiKey.Enter)
+        switch (key)
         {
-            Close();
+            case UiKey.Left:
+                Browse(1);
+                break;
+            case UiKey.Right:
+                Browse(-1);
+                break;
+            case UiKey.Enter when _item?.Place is not null:
+                ShowPlace();
+                break;
+            case UiKey.Escape or UiKey.Space or UiKey.Enter:
+                Close();
+                break;
         }
 
         return true;
+    }
+
+    /// <summary>Whether the eye has moved the map to the place of the news.</summary>
+    public bool ShowingPlace => _viewBefore is not null;
+
+    /// <summary>The eye: the map goes to the place of the news, pressed again back (1048:27a0).</summary>
+    public void ShowPlace()
+    {
+        if (Ui.Main is not { } main)
+        {
+            return;
+        }
+
+        if (_viewBefore is { } before)
+        {
+            main.SetCenter(before.X, before.Y);
+            _viewBefore = null;
+        }
+        else if (_item?.Place is { } place)
+        {
+            _viewBefore = (main.CenterX, main.CenterY);
+            main.CenterOn(place.Row, place.Col);
+        }
+
+        Ui.PlaySound("BUTTLO8B");
+        Ui.Invalidate();
     }
 
     private void StartFilm()
@@ -325,6 +366,7 @@ public sealed partial class NewsWindow : UiWindow
         }
 
         Dismiss();
+        _viewBefore = null; // the original only switches the eye off; the map stays where it is
         _index = Math.Clamp(_index + delta, 0, Ui.News.Count - 1);
         _item = Ui.News[_index];
         _answered = true; // old offers have expired
@@ -371,7 +413,12 @@ public sealed partial class NewsWindow : UiWindow
             }
         }
 
-        // the buttons of the set: older, newer, switch off (the eye, "show the place", is not available)
+        // the buttons of the set: the eye (show the place), older, newer, switch off
+        if (_item?.Place is not null)
+        {
+            AddRegion(new UiRect(107, 16 + 277, 33, 33), ShowPlace, _viewBefore is null ? "Ort zeigen" : "Zurück");
+        }
+
         AddRegion(new UiRect(143, 16 + 277, 33, 33), () => Browse(1), "Ältere Nachricht");
         AddRegion(new UiRect(179, 16 + 277, 33, 33), () => Browse(-1), "Neuere Nachricht");
         AddRegion(new UiRect(215, 16 + 277, 33, 33), Close, "Ausschalten");

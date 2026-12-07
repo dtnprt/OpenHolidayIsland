@@ -110,18 +110,18 @@ public sealed partial class GameState
         {
             if (_random.Next(100) < 50)
             {
-                Publish(GoneNews, EventKind.Sabotage, subject);
+                Publish(GoneNews, EventKind.Sabotage, subject, new MapPoint(row, col));
                 return SabotageResult.Swindled;
             }
 
             ChangeReputation(PlayerOwner, -Tuning.SabotageCaughtPenalty);
-            Publish(PreventedNews[(int)kind], EventKind.Sabotage, subject);
+            Publish(PreventedNews[(int)kind], EventKind.Sabotage, subject, new MapPoint(row, col));
             return SabotageResult.Caught;
         }
 
         if (_sabotage.Count >= SabotageSlots)
         {
-            Publish(GoneNews, EventKind.Sabotage, subject);
+            Publish(GoneNews, EventKind.Sabotage, subject, new MapPoint(row, col));
             return SabotageResult.Swindled;
         }
 
@@ -129,7 +129,7 @@ public sealed partial class GameState
         _sabotage.Add(act);
         if (StartNews[(int)kind] >= 0)
         {
-            Publish(StartNews[(int)kind], EventKind.Sabotage, subject);
+            Publish(StartNews[(int)kind], EventKind.Sabotage, subject, new MapPoint(row, col));
         }
 
         if (kind == SabotageKind.Bomb && building is not null)
@@ -180,7 +180,7 @@ public sealed partial class GameState
                 case SabotageKind.Shark:
                     if (days == length - 1)
                     {
-                        Publish(4, EventKind.Sabotage, -1);
+                        Publish(4, EventKind.Sabotage, -1, new MapPoint(act.Row, act.Col));
                         AddShark(act.Row, act.Col);
                     }
                     else if (days == length - 2 || days == 0)
@@ -196,14 +196,14 @@ public sealed partial class GameState
                 case SabotageKind.Bomb:
                     if (days == length - 1)
                     {
-                        Publish(23, EventKind.Sabotage, -1);
+                        Publish(23, EventKind.Sabotage, -1, new MapPoint(act.Row, act.Col));
                     }
 
                     break;
                 case SabotageKind.SoftSoap:
                     if (act.Crashed)
                     {
-                        Publish(66, EventKind.Sabotage, -1);
+                        Publish(66, EventKind.Sabotage, -1, new MapPoint(act.Row, act.Col));
                         days = 0;
                     }
 
