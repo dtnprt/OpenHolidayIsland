@@ -211,14 +211,23 @@ public sealed partial class GameUi
         }
     }
 
-    /// <summary>A spoken line (folder SPRADEU1 of the disc, such as the auctioneer's calls).</summary>
+    /// <summary>A spoken line (folder SPRADEU1 of the disc, SPRACHE1 in English, such as the auctioneer's calls).</summary>
     public void PlaySpeech(string name)
     {
         if (Settings.Speech)
         {
-            SoundRequested?.Invoke($"SPRADEU1/{name}");
+            SoundRequested?.Invoke($"{SpeechFolder}1/{name}");
         }
     }
+
+    /// <summary>
+    /// The speech folders without their number 1-3: SPRADEU in the German version, SPRACHE in the English one
+    /// (the same file names).
+    /// </summary>
+    public string SpeechFolder => _speechFolder ??=
+        Installation.Files.DirectoryExists(Installation.RootPrefix + "SPRACHE1") ? "SPRACHE" : "SPRADEU";
+
+    private string? _speechFolder;
 
     /// <summary>
     /// Speaks a news item: SOUNNAME.DAT names the line of its group (or "kein"), the folder SPRADEU1-3 follows
@@ -233,7 +242,7 @@ public sealed partial class GameUi
             return 0;
         }
 
-        var name = $"SPRADEU{(item.Variant % 3) + 1}/{line[..^4]}";
+        var name = $"{SpeechFolder}{(item.Variant % 3) + 1}/{line[..^4]}";
         var seconds = SoundSeconds(name);
         if (seconds > 0)
         {

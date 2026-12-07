@@ -916,6 +916,15 @@ public sealed class OriginalDataTests
 
             ui.Settings.Speech = false;
             Assert.Equal(0, ui.SpeakNews(item));
+
+            // the English version names its speech folders SPRACHE1-3
+            var english = Path.Combine(Path.GetDirectoryName(root)!, "cd-en");
+            if (Directory.Exists(english))
+            {
+                var en = new GameUi(english, saves);
+                Assert.Equal("SPRACHE", en.SpeechFolder);
+                Assert.True(en.SoundSeconds("SPRACHE2/oelpest") > 0);
+            }
         }
         finally
         {
