@@ -152,6 +152,8 @@ public sealed partial class GameState
 
     private Opponent? OpponentOf(int owner) => _opponents.FirstOrDefault(o => o.Owner == owner);
 
+    private long[] OpponentWorths() => _opponents.Select(TotalWorthOf).ToArray();
+
     private long TotalWorthOf(Opponent opponent) => opponent.Money - opponent.Loan + BuildingValue(opponent.Owner);
 
     /// <summary>

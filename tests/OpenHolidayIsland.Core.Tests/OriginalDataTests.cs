@@ -1175,4 +1175,54 @@ public sealed class OriginalDataTests
             }
         }
     }
+
+    [Fact]
+    public void Statistics_compare_the_player_with_the_computer_players()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var saves = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        try
+        {
+            var ui = new GameUi(root, saves);
+            var scenario = ui.Installation.EnumerateScenarios().First(s => s.Contains("LUXUS", StringComparison.OrdinalIgnoreCase));
+            ui.StartScenario(scenario);
+            var state = ui.State!;
+            for (var day = 0; day < 100; day++)
+            {
+                state.AdvanceDay();
+            }
+
+            Assert.True(state.History.Count >= 2);
+            Assert.All(state.History, h => Assert.Equal(state.Opponents.Count, h.Opponents.Length));
+            Assert.True(state.Opponents.Count >= 1);
+
+            // the course of the rivals survives saving
+            var file = ui.SaveGame("Statistik");
+            ui.LoadGame(file);
+            Assert.Equal(state.History[^1].Opponents, ui.State!.History[^1].Opponents);
+
+            ui.Settings.Modern = true;
+            var window = ui.Open(() => new StatisticsWindow(ui));
+            var ranking = window.Ranking();
+            Assert.Equal(ui.State.Opponents.Count + 1, ranking.Count);
+            Assert.Single(ranking, r => r.Player);
+            Assert.True(ranking.Zip(ranking.Skip(1)).All(p => p.First.Worth >= p.Second.Worth));
+            foreach (var page in Enum.GetValues<StatisticsPage>())
+            {
+                window.Page = page;
+                ui.Render();
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(saves))
+            {
+                Directory.Delete(saves, true);
+            }
+        }
+    }
 }

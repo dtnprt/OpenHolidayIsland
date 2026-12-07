@@ -21,10 +21,11 @@ public sealed partial class FinanceWindow
         for (var i = 0; i < tabs.Length; i++)
         {
             var target = tabs[i].Target;
-            ModernButton(canvas, new UiRect(12 + (i * 104), 42, 100, 28), tabs[i].Label, () => Page = target, tabs[i].Active, flat: true);
+            ModernButton(canvas, new UiRect(12 + (i * 100), 42, 96, 28), tabs[i].Label, () => Page = target, tabs[i].Active, flat: true);
         }
 
-        ModernButton(canvas, new UiRect(Width - 140, 42, 128, 28), "Gebäude …", () => Ui.Toggle(() => new BuildingsWindow(Ui)));
+        ModernButton(canvas, new UiRect(Width - 112, 42, 100, 28), "Gebäude …", () => Ui.Toggle(() => new BuildingsWindow(Ui)));
+        ModernButton(canvas, new UiRect(Width - 216, 42, 100, 28), "Statistik …", () => Ui.Open(() => new StatisticsWindow(Ui)), help: "Verlauf und Vergleich mit den Gegnern");
         switch (Page)
         {
             case FinancePage.Desk:

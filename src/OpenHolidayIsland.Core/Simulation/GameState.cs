@@ -31,6 +31,9 @@ public sealed record HistoryPoint(DateOnly Date, long Money, long Loan, int Gues
     public long NetWorth => Money - Loan;
 
     public long TotalWorth => NetWorth + BuildingValue;
+
+    /// <summary>Total worth of the computer players in this month (owner 2 first); empty in older saves.</summary>
+    public long[] Opponents { get; init; } = [];
 }
 
 /// <summary>
@@ -782,7 +785,10 @@ public sealed partial class GameState
 
     private void RecordHistory()
     {
-        _history.Add(new HistoryPoint(Date, Money, Loan, Guests, OwnBeds(), Reputation, OwnBuildingValue()));
+        _history.Add(new HistoryPoint(Date, Money, Loan, Guests, OwnBeds(), Reputation, OwnBuildingValue())
+        {
+            Opponents = OpponentWorths(),
+        });
     }
 
     // ------------------------------------------------------------------ cells

@@ -6,7 +6,7 @@ public sealed partial class FinalWindow
 {
     private const int ModernWidth = 460;
 
-    private int ModernHeight => 210 + (Type.Wrap(_message, ModernWidth - 48).Count() * 20) + (_end is { Won: true } ? 56 : 0);
+    private int ModernHeight => 246 + (Type.Wrap(_message, ModernWidth - 48).Count() * 20) + (_end is { Won: true } ? 56 : 0);
 
     private void PaintModern(UiCanvas canvas, GameEnd end)
     {
@@ -34,6 +34,7 @@ public sealed partial class FinalWindow
             }
         }
 
+        ModernButton(canvas, new UiRect((Width / 2) - 110, Height - 86, 220, 28), "Statistik und Gegner …", () => Ui.Open(() => new StatisticsWindow(Ui)), flat: true);
         var buttons = Buttons;
         var each = (Width - 48 - ((buttons.Length - 1) * 8)) / buttons.Length;
         for (var i = 0; i < buttons.Length; i++)
