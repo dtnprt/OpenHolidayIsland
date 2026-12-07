@@ -981,4 +981,50 @@ public sealed class OriginalDataTests
             }
         }
     }
+
+    [Fact]
+    public void English_composed_texts_and_the_pound_replace_the_German_ones()
+    {
+        try
+        {
+            UiText.UseEnglish(true, "£");
+            Assert.Equal("Problems", UiText.Translate("Probleme"));
+            Assert.Equal("Occupancy 50 %   Condition 70 %", UiText.Translate("Auslastung 50 %   Zustand 70 %"));
+            Assert.Equal("Camping Site: decaying", UiText.Translate("Camping Site: verfallen"));
+            Assert.Equal("£/W", UiText.Translate("DM/W"));
+            Assert.Equal("Rent £/W", UiText.Translate("Miete DM/W"));
+            Assert.Equal("Camping Site", UiText.Translate("Camping Site"));
+            UiText.UseEnglish(false);
+            Assert.Equal("Probleme", UiText.Translate("Probleme"));
+        }
+        finally
+        {
+            UiText.UseEnglish(false);
+        }
+
+        if (Install() is not { } root || Path.Combine(Path.GetDirectoryName(root)!, "cd-en") is not { } english || !Directory.Exists(english))
+        {
+            return;
+        }
+
+        var saves = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        try
+        {
+            var ui = new GameUi(english, saves);
+            // the English expansion spells this marker _TXTGeldmenuueberschrift_
+            Assert.NotEqual("FINANZEN", ui.Assets.TextAfter("SONSTIGE.TXT", "_TXTGeldmenueueberschrift_", 1, "FINANZEN"));
+            ui.StartScenario(ui.Installation.EnumerateScenarios()[0]);
+            ui.Settings.Modern = true;
+            ui.KeyDown(UiKey.BuildMenu);
+            ui.Render();
+        }
+        finally
+        {
+            UiText.UseEnglish(false);
+            if (Directory.Exists(saves))
+            {
+                Directory.Delete(saves, true);
+            }
+        }
+    }
 }

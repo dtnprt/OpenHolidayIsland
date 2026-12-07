@@ -5,7 +5,7 @@ namespace OpenHolidayIsland.Core.Ui;
 /// the installation). With the English version of the game the fonts translate them on drawing and measuring; text the
 /// data files do not carry stays German otherwise. Not original: the original has no such strings.
 /// </summary>
-public static class UiText
+public static partial class UiText
 {
     private static readonly Dictionary<string, string> English = new(StringComparer.Ordinal)
     {
@@ -193,11 +193,197 @@ public static class UiText
         ["Highscores sind noch nicht umgesetzt."] = "High scores are not available.",
     };
 
+    // Texts of the newer windows (modern look, problems, layers, options).
+    private static readonly (string German, string English)[] Modern =
+    [
+        ("Aus", "Off"), ("Auslastung", "Occupancy"), ("Zustand", "Condition"), ("Anschluss", "Connection"), ("Lage", "Location"),
+        ("Keine Farbebene", "No colour layer"), ("Wie voll Ihre Gebäude sind", "How full your buildings are"),
+        ("Wie gut Ihre Gebäude erhalten sind", "How well your buildings are kept"),
+        ("Wie nah Ihre Gebäude an einer Straße liegen", "How close your buildings are to a road"),
+        ("Wie gut sich ein Feld für Unterkünfte eignet", "How well a field suits lodgings"),
+        ("an der Straße", "by the road"), ("keine Straße", "no road"), ("Keine Straße in der Nähe", "No road nearby"),
+        ("Probleme", "Problems"), ("Urlauber", "Tourists"), ("Urlauber.", "tourists."), ("Ruf", "Reputation"), ("Ziel", "Goal"),
+        ("Guthaben", "Balance"), ("Guthaben:", "Balance:"), ("Monat", "Month"), ("Baustellen", "Building sites"),
+        ("Preis", "Price"), ("Preis:", "Price:"), ("Bauzeit", "Constr. time"), ("Bauzeit:", "Constr. time:"),
+        ("Unterhalt", "Upkeep"), ("Unterhalt:", "Upkeep:"), ("Kapazität", "Capacity"), ("Miete:", "Rent:"), ("Miete/Wo.", "Rent/wk"),
+        ("Umsatz", "Turnover"), ("Umsatz:", "Turnover:"), ("Drehen", "Rotate"), ("Tage", "days"), ("Tagen", "days"),
+        ("Karte wählen, dann auf die Insel klicken", "Choose a card, then click on the island"),
+        ("Karte links herum drehen (Q)", "Rotate the map left (Q)"), ("Karte rechts herum drehen (E)", "Rotate the map right (E)"),
+        ("Minikarte: klicken oder ziehen (N blendet sie aus)", "Minimap: click or drag (N hides it)"), ("Kompass", "Compass"),
+        ("Mitwirkende", "Credits"), ("Die Mitwirkenden des Originals von 1996", "The makers of the original of 1996"),
+        ("Nachrichten", "News"), ("Ort zeigen", "Show place"), ("Zurück", "Back"), ("Verzichten", "Decline"), ("Ausschalten", "Switch off"),
+        ("Auktion", "Auction"), ("Auktion starten", "Start auction"), ("Mindestgebot", "Minimum bid"), ("Startgebot", "Opening bid"),
+        ("Bieten", "Bid"), ("Aussteigen", "Drop out"), ("Starten", "Start"),
+        ("Finanzen", "Finances"), ("FINANZEN", "FINANCES"), ("Bilanz", "Balance sheet"), ("Verlauf", "History"), ("Einnahmen", "Income"),
+        ("Einnahmen:", "Income:"), ("Ausgaben", "Expenses"), ("Gesamtbilanz", "Overall balance"), ("Gesamtbilanz:", "Overall balance:"),
+        ("Kredit", "Loan"), ("Leihen", "Borrow"), ("Tilgen", "Pay off"), ("Schulden", "Debts"), ("Schulden:", "Debts:"),
+        ("Werbung", "Advertising"), ("Werbung:", "Advertising:"), ("Versicherung", "Insurance"), ("Schreibtisch", "Desk"),
+        ("Gewinn", "Profit"), ("Hotels", "Hotels"), ("Gastronomie", "Catering"), ("Sport", "Sport"), ("Attraktionen", "Attractions"),
+        ("Natur", "Nature"), ("Verleih", "Rental"), ("Versorgung", "Supply"), ("Sortieren", "Sort"), (" (auf)", " (up)"), (" (ab)", " (down)"),
+        ("Hinspringen", "Go there"), ("Alle neuwertig", "All as new"), ("Neuwertig", "As new"), ("Baustelle", "Building site"),
+        ("Feld", "Field"), ("Qualität  ·  Lage", "Quality  ·  location"), ("Besitzer:", "Owner:"), ("Kosten:", "Costs:"),
+        ("Auslastung:", "Occupancy:"), ("Zustand:", "Condition:"), ("Sand", "Sand"), ("Grasland", "Grassland"), ("Ozean", "Ocean"), ("Ufer", "Shore"),
+        ("Was läuft schief?", "What is going wrong?"), ("Alles in Ordnung.", "All is well."), ("Alle zeigen", "Show all"), ("Zuklappen", "Collapse"),
+        ("Alle diese Gebäude renovieren", "Renovate all these buildings"), ("Kein Flughafen und kein Hafen", "No airport and no harbour"),
+        ("Zu wenig Flug- und Schiffsplätze", "Too few seats by air and sea"), ("Sportanlagen", "Sports grounds"), ("Naturangebote", "Nature offers"),
+        ("reicht nicht", "is not enough"), ("reichen nicht", "are not enough"), ("1 Problem", "1 problem"),
+        ("Optionen", "Options"), ("Ton", "Sound"), ("Musik", "Music"), ("Sprachausgabe", "Speech"), ("Nacheinander", "In turn"),
+        ("Wiederholen", "Repeat"), ("Alle Stücke nacheinander oder nur das gewählte", "All pieces in turn or only the chosen one"),
+        ("Spielgeschwindigkeit", "Game speed"), ("Keine", "None"), ("Auktionen", "Auctions"), ("Sabotage", "Sabotage"),
+        ("Gratulationen", "Congratulations"), ("Sonstiges", "Other"), ("Minikarte", "Minimap"), ("Animationen", "Animations"),
+        ("Katastrophen", "Catastrophes"), ("Vollbild", "Full screen"), ("Modern", "Modern"), ("Original", "Original"),
+        ("Knopfleiste", "Button bar"), ("Links", "Left"), ("Rechts", "Right"), ("Oben", "Top"), ("Unten", "Bottom"),
+        ("Pixelfilm", "Pixel film"), ("Zeilenfilm", "Line film"), ("Nach Updates suchen", "Check for updates"),
+        ("Vorabversionen", "Pre-releases"), ("Spielstand von selbst sichern", "Save the game by itself"),
+        ("Holiday-Credits oder DM", "Holiday Credits or DM"), ("Währung: DM", "Currency: DM"), ("Alle Parameter (F12)", "All parameters (F12)"),
+        ("Lädt die neue Fassung, prüft sie und startet das Spiel neu", "Loads the new version, checks it and restarts the game"),
+        ("Lade …", "Loading …"), ("Fertig, Neustart …", "Done, restarting …"), ("Fehlgeschlagen", "Failed"),
+        ("Pause", "Pause"), ("Speichern", "Save"), ("Laden", "Load"), ("Beenden", "Quit"), ("Schnellspeicher", "Quick save"),
+        ("Spielstand des Originals geladen.", "Saved game of the original loaded."),
+        ("Spielstände des Originals werden hier nicht gelöscht.", "Saved games of the original are not deleted here."),
+        ("Rückgängig gemacht.", "Undone."), ("Nichts rückgängig zu machen (nur am selben Spieltag).", "Nothing to undo (only on the same day)."),
+        ("Endabrechnung", "Final account"), ("Spielende", "End of game"), ("Standardspiel", "Standard game"), ("Szenarien", "Scenarios"),
+        ("Inselform:", "Island shape:"), ("Relief:", "Relief:"), ("Landmenge:", "Land:"), ("Flüsse:", "Rivers:"),
+        ("Computergegner:", "Computer opponents:"), ("Schwierigkeitsgrad:", "Difficulty:"), ("Farbe:", "Colour:"), ("Name:", "Name:"),
+        ("  ·  ohne Hotels", "  ·  no hotels"), ("OpenHolidayIsland  ·  neue Engine für das Spiel von 1996", "OpenHolidayIsland  ·  new engine for the game of 1996"),
+        ("Spielziele/Szenarien", "Goals/scenarios"), ("Anwendbar auf:", "Applies to:"), ("Sabotieren", "Sabotage"),
+        ("Nachrichten:", "News:"), ("Sonstiges:", "Other:"), ("Spielgeschwindigkeit:", "Game speed:"), ("Jahresbilanz", "Annual balance"),
+        ("Buttonhilfe", "Button help"), ("Url./M", "tour./m"),
+        ("aus", "off"), ("monatlich", "monthly"), ("quartalsweise", "quarterly"), ("jährlich", "yearly"), ("Weicher Film", "Soft film"),
+        ("ohne", "none"), ("versichert", "insured"), ("keine", "none"), ("niemand", "nobody"),
+        ("flach", "flat"), ("bergig", "hilly"), ("wenig", "little"), ("viel", "much"), ("mittel", "medium"),
+        ("leicht", "easy"), ("schwer", "hard"),
+        ("gut", "good"), ("schlecht", "poor"), ("leer", "empty"), ("voll", "full"), ("neu", "new"), ("verfallen", "decayed"),
+        ("fehlt", "is missing"), ("fehlen", "are missing"), ("beträgt", "amounts to"), ("NEU", "NEW"),
+    ];
+
+    // Composed texts: {0}, {1} … stand for the parts that change, which are translated in turn.
+    private static readonly (string German, string English)[] Templates =
+    [
+        ("Bauen · {0}", "Build · {0}"), ("Auslastung {0} %", "Occupancy {0} %"), ("Auslastung {0} %   Zustand {1} %", "Occupancy {0} %   Condition {1} %"),
+        ("Auslastung ab {0} %", "Occupancy from {0} %"), ("Anschluss {0} %", "Connection {0} %"), ("Lage {0}", "Location {0}"),
+        ("Anschluss {0} %: −{1} % Sterne", "Connection {0} %: −{1} % stars"),
+        ("Zustand {0} %: −{1} % Sterne, Renovieren hilft", "Condition {0} %: −{1} % stars, renovating helps"),
+        ("Qualität {0}   Lage {1}", "Quality {0}   Location {1}"), ("Qualität {0} (Grundwert {1})", "Quality {0} (base {1})"),
+        ("Höhe {0}   Lage {1}", "Height {0}   Location {1}"), ("Feld {0}, {1}", "Field {0}, {1}"), ("gehört {0}", "owned by {0}"),
+        ("Gewinn {0}", "Profit {0}"), ("Straße   {0}", "Road   {0}"), ("Straße: {0}", "Road: {0}"), ("Zoom {0} %", "Zoom {0} %"),
+        ("Farbebene: {0} (L)", "Colour layer: {0} (L)"), ("Baumenü ({0})", "Build menu ({0})"), ("Gebäudeübersicht ({0})", "Buildings ({0})"),
+        ("{0} von {1}  ·  Mausrad blättert", "{0} of {1}  ·  wheel scrolls"), ("  ·  Zeilen {0} von {1}", "  ·  lines {0} of {1}"),
+        ("{0} Gebäude  ·  Gewinn {1} im Monat", "{0} buildings  ·  profit {1} a month"), ("Alle: {0}", "All: {0}"),
+        ("Renovieren  ·  {0}", "Renovate  ·  {0}"), ("Renovieren {0}", "Renovate {0}"), ("Renoviert: {0}", "Renovated: {0}"),
+        ("Verkaufen  ·  ab {0}", "Sell  ·  from {0}"), ("üblich {0}", "usual {0}"), ("ab {0}", "from {0}"),
+        ("Bieten  ·  {0}", "Bid  ·  {0}"), ("Nächstes: {0}", "Next: {0}"), ("Zuschlag an {0}.", "Sold to {0}."),
+        ("{0} bietet.", "{0} bids."), ("{0} zum ersten ...", "{0} going once ..."), ("{0} zum zweiten ...", "{0} going twice ..."),
+        ("Konkursmasse von {0}", "Bankrupt estate of {0}"), ("Guthaben {0}", "Balance {0}"),
+        ("Zinsen {0} im Monat  ·  höchstens {1}", "Interest {0} a month  ·  at most {1}"), ("in Schritten von {0}", "in steps of {0}"),
+        ("{0} im Monat", "{0} a month"), ("{0} im letzten Monat", "{0} last month"), ("zusammen {0} im letzten Monat", "together {0} last month"),
+        ("{0} Gebäude mit Verlust", "{0} buildings with a loss"), ("{0} Gebäude mit wenig Gästen", "{0} buildings with few guests"),
+        ("{0} Gebäude ohne nahe Straße", "{0} buildings without a road nearby"), ("{0} Gebäude verfallen", "{0} buildings decaying"),
+        ("{0}: Straße zu weit weg", "{0}: road too far"), ("{0}: Verlust", "{0}: loss"), ("{0}: kaum Gäste", "{0}: hardly any guests"),
+        ("{0}: keine Straße", "{0}: no road"), ("{0}: verfallen", "{0}: decaying"), ("bis −{0} % Sterne", "up to −{0} % stars"),
+        ("{0} Probleme", "{0} problems"), ("{0}  ·  Klick springt hin", "{0}  ·  click to go there"),
+        ("{0} Gäste wollen kommen, {1} Plätze: {2}", "{0} guests want to come, {1} seats: {2}"),
+        ("Kapazität {0}, gut wären {1}: Inselqualität −{2}", "Capacity {0}, {1} would be good: island quality −{2}"),
+        ("{0} Computergegner", "{0} computer opponents"), ("Gegner {0}", "Opponent {0}"), ("{0} fertig.", "{0} finished."),
+        ("Gespeichert: {0}", "Saved: {0}"), ("Fehler: {0}", "Error: {0}"), ("Auto-Save: {0}", "Auto-save: {0}"),
+        ("Auto-Save fehlgeschlagen: {0}", "Auto-save failed: {0}"), ("Deckkraft {0} %", "Opacity {0} %"), ("Größe {0} %", "Size {0} %"),
+        ("Auf {0} aktualisieren", "Update to {0}"), ("Neu: {0}", "New: {0}"), ("Währung: {0} Credits", "Currency: {0} Credits"),
+        ("{0}: Ziel anklicken (Esc bricht ab).", "{0}: click the target (Esc cancels)."), ("{0} fehlt.", "{0} is missing."),
+        ("Szenario {0}", "Scenario {0}"), ("{0} Januar {1}  ·  {2}", "{0} January {1}  ·  {2}"),
+        ("Einstellungen nicht gespeichert: {0}", "Settings not saved: {0}"), ("Einstellungen nicht lesbar: {0}", "Settings not readable: {0}"),
+        ("High-Score nicht gespeichert: {0}", "High score not saved: {0}"),
+    ];
+
+    private static readonly List<(System.Text.RegularExpressions.Regex Pattern, string English)> Patterns = Compile();
+
+    private static readonly Dictionary<string, string> Done = new(StringComparer.Ordinal);
+    private static readonly Lock Gate = new();
+
     private static bool _english;
+    private static string _currency = "DM";
 
-    /// <summary>Chooses the language of the strings of the interface: true for the English version of the game.</summary>
-    public static void UseEnglish(bool english) => _english = english;
+    private static List<(System.Text.RegularExpressions.Regex, string)> Compile()
+    {
+        foreach (var (german, english) in Modern)
+        {
+            English.TryAdd(german, english);
+        }
 
-    public static string Translate(string text) =>
-        _english && English.TryGetValue(text, out var translated) ? translated : text;
+        // longer templates first, so that "Auslastung {0} %   Zustand {1} %" wins over "Auslastung {0} %"
+        return [.. Templates.OrderByDescending(t => t.German.Length).Select(t => (Pattern(t.German), t.English))];
+    }
+
+    private static System.Text.RegularExpressions.Regex Pattern(string template)
+    {
+        var parts = System.Text.RegularExpressions.Regex.Split(template, @"\{(\d)\}");
+        var pattern = new System.Text.StringBuilder("^");
+        for (var i = 0; i < parts.Length; i++)
+        {
+            pattern.Append(i % 2 == 0 ? System.Text.RegularExpressions.Regex.Escape(parts[i]) : $"(?<p{parts[i]}>.+?)");
+        }
+
+        return new System.Text.RegularExpressions.Regex(pattern.Append('$').ToString(), System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+    }
+
+    /// <summary>
+    /// Chooses the language of the strings of the interface: true for the English version of the game, whose
+    /// currency (from HAUPTSCH.TXT) also takes the place of "DM" in them.
+    /// </summary>
+    public static void UseEnglish(bool english, string currency = "DM")
+    {
+        lock (Gate)
+        {
+            _english = english;
+            _currency = currency;
+            Done.Clear();
+        }
+    }
+
+    public static string Translate(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (!_english || text.Length == 0)
+        {
+            return text;
+        }
+
+        lock (Gate)
+        {
+            if (Done.TryGetValue(text, out var known))
+            {
+                return known;
+            }
+
+            var result = Words(text);
+            if (Done.Count > 4096)
+            {
+                Done.Clear();
+            }
+
+            Done[text] = result;
+            return result;
+        }
+    }
+
+    private static string Words(string text)
+    {
+        if (!English.TryGetValue(text, out var result))
+        {
+            result = text;
+            foreach (var (pattern, english) in Patterns)
+            {
+                var match = pattern.Match(text);
+                if (match.Success)
+                {
+                    result = System.Text.RegularExpressions.Regex.Replace(english, @"\{(\d)\}", m => Words(match.Groups["p" + m.Groups[1].Value].Value));
+                    break;
+                }
+            }
+        }
+
+        return _currency == "DM" ? result : GermanMark().Replace(result, _currency);
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\bDM\b")]
+    private static partial System.Text.RegularExpressions.Regex GermanMark();
 }

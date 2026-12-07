@@ -60,20 +60,49 @@ public sealed class UiAssets
         return index >= 0 && index < lines.Count && lines[index].Trim().Length > 0 ? lines[index].Trim() : fallback;
     }
 
-    /// <summary>The line <paramref name="offset"/> lines after the first line equal to <paramref name="marker"/>.</summary>
+    /// <summary>
+    /// The line <paramref name="offset"/> lines after the first line equal to <paramref name="marker"/>. The English
+    /// expansion spells some markers otherwise (<c>_TXTGeldmenuueberschrift_</c>, <c>_TXTSabotagenmenu…</c>): "ue"
+    /// counts as "u", and a marker the expansion's file lacks is looked up in the base game's.
+    /// </summary>
     public string TextAfter(string file, string marker, int offset, string fallback = "")
     {
-        var lines = Lines(file);
-        for (var i = 0; i < lines.Count; i++)
+        ArgumentNullException.ThrowIfNull(marker);
+        foreach (var baseGame in new[] { false, true })
         {
-            if (lines[i].Trim().Equals(marker, StringComparison.OrdinalIgnoreCase))
+            var lines = Lines(file, baseGame);
+            var at = Find(lines, l => l.Equals(marker, StringComparison.OrdinalIgnoreCase));
+            if (at < 0)
             {
-                return Text(file, i + offset, fallback);
+                var plain = Plain(marker);
+                at = Find(lines, l => Plain(l) == plain);
+            }
+
+            if (at >= 0)
+            {
+                var i = at + offset;
+                return i >= 0 && i < lines.Count && lines[i].Trim().Length > 0 ? lines[i].Trim() : fallback;
             }
         }
 
         return fallback;
     }
+
+    private static int Find(IReadOnlyList<string> lines, Func<string, bool> match)
+    {
+        for (var i = 0; i < lines.Count; i++)
+        {
+            if (match(lines[i].Trim()))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static string Plain(string marker) =>
+        marker.Trim().ToUpperInvariant().Replace("UE", "U", StringComparison.Ordinal);
 
     /// <summary>Line <paramref name="index"/> (0-based) of a DATA file, or an empty string.</summary>
     public string DataLine(string file, int index)
@@ -100,12 +129,13 @@ public sealed class UiAssets
         return index >= 0 && index < lines.Count ? lines[index].Trim() : string.Empty;
     }
 
-    private IReadOnlyList<string> Lines(string file)
+    private IReadOnlyList<string> Lines(string file, bool baseGame = false)
     {
-        if (!_texts.TryGetValue(file, out var lines))
+        var key = baseGame ? "TEXTE/" + file : file;
+        if (!_texts.TryGetValue(key, out var lines))
         {
-            lines = Installation.ReadTextLines(file) ?? [];
-            _texts[file] = lines;
+            lines = Installation.ReadTextLines(file, baseGame) ?? [];
+            _texts[key] = lines;
         }
 
         return lines;

@@ -81,10 +81,11 @@ public sealed class GameDataInstallation
     }
 
     /// <summary>Lines of a localised text file in TEXTE (for example HAUSNAME.TXT), or null if it does not exist.</summary>
-    public IReadOnlyList<string>? ReadTextLines(string fileName)
+    public IReadOnlyList<string>? ReadTextLines(string fileName, bool baseGame = false)
     {
         // the expansion's setup copies its texts over the base game's
-        if ((!Files.TryOpenRead($"{RootPrefix}{UpgradeDirectory}/{fileName}", out var stream) || stream is null)
+        Stream? stream = null;
+        if ((baseGame || !Files.TryOpenRead($"{RootPrefix}{UpgradeDirectory}/{fileName}", out stream) || stream is null)
             && (!Files.TryOpenRead($"{RootPrefix}TEXTE/{fileName}", out stream) || stream is null))
         {
             return null;
