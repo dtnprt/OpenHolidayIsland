@@ -339,7 +339,7 @@ public sealed class OriginalDataTests
 
         var ui = new GameUi(root, Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
         ui.Render(); // the start menu with its pictures
-        ui.SetScreenSize(800, 600);
+        ui.SetScreenSize(1280, 800);
         ui.StartScenario(ui.Installation.EnumerateScenarios()[0]);
         while (ui.Windows[^1] != ui.Main)
         {
@@ -347,9 +347,13 @@ public sealed class OriginalDataTests
         }
 
         ui.Render();
-        ui.PointerMove(400, 300);
+        Assert.True(MainWindow.OneBar(ui));
+        ui.PointerMove(640, 400);
         Assert.NotNull(ui.Main!.HoverCell());
-        ui.PointerMove(40, 30); // key figures
+        ui.PointerMove(40, 30); // key figures in the one bar
+        ui.Render();
+        Assert.Null(ui.Main.HoverCell());
+        ui.PointerMove(330, 30); // the bar between figures and tools
         ui.Render();
         Assert.Null(ui.Main.HoverCell());
 

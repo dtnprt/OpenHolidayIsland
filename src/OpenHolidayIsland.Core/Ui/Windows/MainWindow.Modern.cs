@@ -6,9 +6,11 @@ using OpenHolidayIsland.Core.World;
 namespace OpenHolidayIsland.Core.Ui.Windows;
 
 /// <summary>
-/// The modern main screen (not in the original): the map fills the window, the tools sit in a dock at one edge
-/// (<see cref="UiSettings.Toolbar"/>), key figures and speed float at the top (at the bottom if the dock is up
-/// there), plus zoom buttons, notices and information next to the mouse pointer.
+/// The modern main screen (not in the original): the map fills the window. With the tools at the top or bottom
+/// (<see cref="UiSettings.Toolbar"/>) key figures, tools and speed share one bar across the screen, like the tool bar
+/// of the original; where it is too narrow for that, and with the tools at a side, the tools sit in a dock of their
+/// own and figures and speed float at the top (at the bottom if the dock is up there). Plus zoom buttons, notices
+/// and information next to the mouse pointer.
 /// </summary>
 public sealed partial class MainWindow
 {
@@ -37,22 +39,50 @@ public sealed partial class MainWindow
     // Speed buttons and the button for fast forward to the next event.
     private const int ClockButtons = 5;
 
+    private const int BarHeight = Tile + 14;
+    private const int ClockWidth = 291;
+
+    /// <summary>Room the figures get at least in the one bar: the balance.</summary>
+    private const int LeastFigures = 150;
+
     private readonly List<UiRect> _hud = [];
+
+    // While the one bar is painted its parts draw no panels of their own.
+    private bool _inBar;
     private ButtonIcons? _icons;
 
     /// <summary>Column of a tool bar button in BUTTOFF.BMP.</summary>
     internal static int ButtonOffset(int button) => ButtonOffsets[button];
 
     /// <summary>The part of the screen between the dock and the figures, where windows are put.</summary>
-    internal static UiRect FreeArea(GameUi ui) => ui.Settings.Toolbar switch
-    {
-        ToolbarSide.Top => new UiRect(0, DockSpace, ui.Width, ui.Height - DockSpace - HudSpace),
-        ToolbarSide.Left => new UiRect(SideSpace, HudSpace, ui.Width - SideSpace, ui.Height - HudSpace - 8),
-        ToolbarSide.Right => new UiRect(0, HudSpace, ui.Width - SideSpace, ui.Height - HudSpace - 8),
-        _ => new UiRect(0, HudSpace, ui.Width, ui.Height - HudSpace - DockSpace),
-    };
+    internal static UiRect FreeArea(GameUi ui) => OneBar(ui) ? ui.Settings.Toolbar == ToolbarSide.Top
+            ? new UiRect(0, DockSpace, ui.Width, ui.Height - DockSpace - 8)
+            : new UiRect(0, 8, ui.Width, ui.Height - DockSpace - 8)
+        : ui.Settings.Toolbar switch
+        {
+            ToolbarSide.Top => new UiRect(0, DockSpace, ui.Width, ui.Height - DockSpace - HudSpace),
+            ToolbarSide.Left => new UiRect(SideSpace, HudSpace, ui.Width - SideSpace, ui.Height - HudSpace - 8),
+            ToolbarSide.Right => new UiRect(0, HudSpace, ui.Width - SideSpace, ui.Height - HudSpace - 8),
+            _ => new UiRect(0, HudSpace, ui.Width, ui.Height - HudSpace - DockSpace),
+        };
 
-    private int FiguresTop => Ui.Settings.Toolbar == ToolbarSide.Top ? Height - 54 : 8;
+    private static int DockWidth => 14 + DockItems.Sum(i => (i.Button == -1 ? GroupGap : i.Button == -3 ? BuildWidth : Tile) + (i.Button == -1 ? 0 : TileGap));
+
+    /// <summary>Whether figures, tools and speed share one bar at the top or bottom edge.</summary>
+    public static bool OneBar(GameUi ui) =>
+        ui.Settings.Toolbar is ToolbarSide.Top or ToolbarSide.Bottom &&
+        ui.Width >= 8 + LeastFigures + 10 + DockWidth + 10 + ClockWidth + 8;
+
+    // Centred, moved right if the figures need the room, but clear of the clock.
+    private int BarDockX(int width)
+    {
+        var figures = 8 + FigureWidths(Figures()).Sum() + 4 + 10;
+        return Math.Min(Math.Max((Width - width) / 2, figures), Width - ClockWidth - 8 - 10 - width);
+    }
+
+    private static int BarTop(GameUi ui) => ui.Settings.Toolbar == ToolbarSide.Top ? 8 : ui.Height - BarHeight - 8;
+
+    private int FiguresTop => OneBar(Ui) ? BarTop(Ui) + 2 : Ui.Settings.Toolbar == ToolbarSide.Top ? Height - 54 : 8;
 
     private bool OverHud(int x, int y) => _hud.Any(r => r.Contains(x, y));
 
@@ -60,15 +90,57 @@ public sealed partial class MainWindow
     {
         PaintMap(canvas.Sub(0, 0, Width, Height));
         _hud.Clear();
-        var clockLeft = PaintClock(canvas);
-        PaintFigures(canvas, clockLeft - 10);
-        PaintDock(canvas);
+        if (OneBar(Ui))
+        {
+            PaintBar(canvas);
+        }
+        else
+        {
+            var clockLeft = PaintClock(canvas);
+            PaintFigures(canvas, clockLeft - 10);
+            PaintDock(canvas);
+        }
+
         PaintZoomButtons(canvas);
         PaintMinimap(canvas);
         PaintLayerBar(canvas);
         PaintNotices(canvas);
         PaintToast(canvas);
         PaintPointerInfo(canvas);
+    }
+
+    /// <summary>One bar across the screen: figures at the left, tools in the middle, date and speed at the right.</summary>
+    private void PaintBar(UiCanvas canvas)
+    {
+        Hud(canvas, new UiRect(8, BarTop(Ui), Width - 16, BarHeight));
+        _inBar = true;
+        try
+        {
+            PaintClock(canvas);
+            var dock = PaintDock(canvas);
+            PaintFigures(canvas, dock.X - 10);
+            foreach (var x in new[] { dock.X - 4, dock.Right + 4 })
+            {
+                canvas.Round(new UiRect(x, dock.Y + 10, 1, dock.Height - 20), 0, Theme.White, 50);
+            }
+        }
+        finally
+        {
+            _inBar = false;
+        }
+    }
+
+    // A panel of the main screen: clicks on it must not reach the map; in the one bar only its region.
+    private void Panel(UiCanvas canvas, UiRect rect)
+    {
+        if (_inBar)
+        {
+            AddRegion(rect, sound: null);
+        }
+        else
+        {
+            Hud(canvas, rect);
+        }
     }
 
     // A panel of the main screen: clicks on it must not reach the map.
@@ -81,9 +153,8 @@ public sealed partial class MainWindow
 
     private int PaintClock(UiCanvas canvas)
     {
-        const int width = 291;
-        var panel = new UiRect(Width - width - 8, FiguresTop, width, 46);
-        Hud(canvas, panel);
+        var panel = new UiRect(Width - ClockWidth - 8, FiguresTop, ClockWidth, 46);
+        Panel(canvas, panel);
         var date = Ui.FormatDate(_state.Date);
         Type.Draw(canvas, Ui.Paused ? "Pause" : "Datum", panel.X + 12, panel.Y + 5, Ui.Paused ? Theme.Warn : Theme.Muted, FontFace.Small);
         Type.Draw(canvas, date, panel.X + 12, panel.Y + 21, Theme.Text, FontFace.Strong);
@@ -134,6 +205,37 @@ public sealed partial class MainWindow
 
     private void PaintFigures(UiCanvas canvas, int right)
     {
+        var figures = Figures();
+        var widths = FigureWidths(figures);
+        var count = figures.Count;
+        while (count > 1 && 8 + widths.Take(count).Sum() + 4 > right)
+        {
+            count--;
+        }
+
+        var panel = new UiRect(8, FiguresTop, widths.Take(count).Sum() + 4, 46);
+        Panel(canvas, panel);
+        var x = panel.X + 2;
+        for (var i = 0; i < count; i++)
+        {
+            var (label, value, color, click) = figures[i];
+            var cell = new UiRect(x, panel.Y + 3, widths[i], panel.Height - 6);
+            if (click is not null)
+            {
+                ModernButton(canvas, cell, string.Empty, click, flat: true);
+            }
+
+            Type.Draw(canvas, label, x + 11, panel.Y + 5, Theme.Muted, FontFace.Small);
+            Type.Draw(canvas, value, x + 11, panel.Y + 21, color, FontFace.Strong);
+            x += widths[i];
+        }
+    }
+
+    private List<int> FigureWidths(List<(string Label, string Value, UiColor Color, Action? Click)> figures) =>
+        figures.Select(f => Math.Max(Type.Measure(f.Label, FontFace.Small), Type.Measure(f.Value, FontFace.Strong)) + 22).ToList();
+
+    private List<(string Label, string Value, UiColor Color, Action? Click)> Figures()
+    {
         var figures = new List<(string Label, string Value, UiColor Color, Action? Click)>
         {
             ("Guthaben", Ui.Money(_state.Money), _state.Money < 0 ? Theme.Bad : Theme.Text, () => ShowFinance(FinancePage.Desk)),
@@ -163,37 +265,15 @@ public sealed partial class MainWindow
             figures.Add(("Baustellen", GameUi.Number(sites), Theme.Warn, null));
         }
 
-        var widths = figures.Select(f => Math.Max(Type.Measure(f.Label, FontFace.Small), Type.Measure(f.Value, FontFace.Strong)) + 22).ToList();
-        var count = figures.Count;
-        while (count > 1 && 8 + widths.Take(count).Sum() + 4 > right)
-        {
-            count--;
-        }
-
-        var panel = new UiRect(8, FiguresTop, widths.Take(count).Sum() + 4, 46);
-        Hud(canvas, panel);
-        var x = panel.X + 2;
-        for (var i = 0; i < count; i++)
-        {
-            var (label, value, color, click) = figures[i];
-            var cell = new UiRect(x, panel.Y + 3, widths[i], panel.Height - 6);
-            if (click is not null)
-            {
-                ModernButton(canvas, cell, string.Empty, click, flat: true);
-            }
-
-            Type.Draw(canvas, label, x + 11, panel.Y + 5, Theme.Muted, FontFace.Small);
-            Type.Draw(canvas, value, x + 11, panel.Y + 21, color, FontFace.Strong);
-            x += widths[i];
-        }
+        return figures;
     }
 
     private void ShowFinance(FinancePage page) => Ui.Open(() => new FinanceWindow(Ui)).Page = page;
 
-    private void PaintDock(UiCanvas canvas)
+    private UiRect PaintDock(UiCanvas canvas)
     {
         var places = DockLayout(out var panel);
-        Hud(canvas, panel);
+        Panel(canvas, panel);
         _icons ??= new ButtonIcons(Ui.Assets);
         foreach (var (button, key, rect) in places)
         {
@@ -238,6 +318,8 @@ public sealed partial class MainWindow
                 canvas.Draw(_icons.Get(ButtonOffsets[index]), rect.X + ((Tile - ButtonIcons.Width) / 2), rect.Y + ((Tile - ButtonIcons.Height) / 2));
             }
         }
+
+        return panel;
     }
 
     // Where the buttons go: one row at the bottom or top, two columns at the sides.
@@ -246,8 +328,10 @@ public sealed partial class MainWindow
         var places = new List<(int, string?, UiRect)>();
         if (Ui.Settings.Toolbar is ToolbarSide.Bottom or ToolbarSide.Top)
         {
-            var width = 14 + DockItems.Sum(i => (i.Button == -1 ? GroupGap : i.Button == -3 ? BuildWidth : Tile) + (i.Button == -1 ? 0 : TileGap));
-            panel = new UiRect((Width - width) / 2, Ui.Settings.Toolbar == ToolbarSide.Top ? 8 : Height - Tile - 22, width, Tile + 14);
+            var width = DockWidth;
+            panel = OneBar(Ui)
+                ? new UiRect(BarDockX(width), BarTop(Ui), width, BarHeight)
+                : new UiRect((Width - width) / 2, Ui.Settings.Toolbar == ToolbarSide.Top ? 8 : Height - Tile - 22, width, Tile + 14);
             var x = panel.X + 8;
             foreach (var (button, key) in DockItems)
             {

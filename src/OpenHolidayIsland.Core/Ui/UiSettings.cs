@@ -103,7 +103,7 @@ public sealed class UiSettings
     public bool Modern { get; set; } = true;
 
     /// <summary>Where the modern tool buttons sit; the build menu opens next to them.</summary>
-    public ToolbarSide Toolbar { get; set; } = ToolbarSide.Bottom;
+    public ToolbarSide Toolbar { get; set; } = ToolbarSide.Top;
 
     /// <summary>The modern interface shows a small overview map next to the zoom buttons (N).</summary>
     public bool Minimap { get; set; } = true;
