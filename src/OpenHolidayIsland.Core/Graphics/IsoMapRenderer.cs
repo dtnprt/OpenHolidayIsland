@@ -305,7 +305,11 @@ public sealed class IsoMapRenderer
             var (wx, wy) = CellToWorld(viewRow, viewCol);
             var elevation = figure.Row is >= 1 and <= 249 && figure.Col is >= 1 and <= 249 ? Lift(figure.Row, figure.Col) : 0; // ships and planes start at the corners
             int ox = figure.OffsetX - (figure.Centered ? frame.Width / 2 : 0), oy = figure.OffsetY - (figure.Centered ? frame.Height / 2 : 0);
-            int x = wx - 32 + ox, y = wy - 25 - (elevation * HeightStep) + oy - figure.Altitude;
+            // The original (1088:30BA) takes x - 0x20 and y - 0x19 from a point one column right and one row up of
+            // where it puts the tile (1050:245B): an offset counts from the tile's left corner and 9 above its top,
+            // as the builder's crane on a site in the original shows. Points on paths (Centered) keep their own origin.
+            var (baseX, baseY) = figure.Centered ? (-32, -25) : (0, -HeightStep);
+            int x = wx + baseX + ox, y = wy + baseY - (elevation * HeightStep) + oy - figure.Altitude;
             if (x + frame.Width < viewX || x > viewX + viewWidth || y + frame.Height < viewY || y > viewY + viewHeight)
             {
                 continue;
