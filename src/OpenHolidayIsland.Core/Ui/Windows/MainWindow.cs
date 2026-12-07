@@ -256,6 +256,7 @@ public sealed partial class MainWindow : UiWindow
         Tool = tool;
         BuildType = buildType;
         _painting = false;
+        _pending = null;
         Ui.Invalidate();
     }
 
@@ -297,7 +298,7 @@ public sealed partial class MainWindow : UiWindow
 
     public void MapPressed()
     {
-        if (HoverCell() is not { } cell)
+        if (HoverCell() is not { } cell || HoldBack(cell))
         {
             return;
         }
@@ -755,7 +756,7 @@ public sealed partial class MainWindow : UiWindow
 
     private void PaintCursor(UiCanvas canvas, int vx, int vy)
     {
-        if (HoverCell() is not { } cell || Tool == ToolKind.Info)
+        if (CursorCell() is not { } cell || Tool == ToolKind.Info)
         {
             return;
         }

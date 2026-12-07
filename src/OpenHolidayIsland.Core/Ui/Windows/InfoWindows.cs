@@ -64,6 +64,11 @@ public sealed partial class InfoWindow : BoxWindow
         _row = row;
         _col = col;
         _confirmDemolish = false;
+        if (Ui.TouchMode && Modern)
+        {
+            Ui.Place(this); // a sheet sits on the bottom edge, and the card's height depends on the building
+        }
+
         Ui.Invalidate();
     }
 

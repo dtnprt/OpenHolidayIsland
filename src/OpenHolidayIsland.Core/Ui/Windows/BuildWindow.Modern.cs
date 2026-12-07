@@ -85,7 +85,9 @@ public sealed partial class BuildWindow
             Type.Draw(canvas, GameUi.Number(info.Price), card.X + (CardWidth / 2), card.Y + 97, affordable ? Theme.Muted : Theme.Bad, FontFace.Small, TextAlign.Center);
         }
 
-        var hint = types.Count > Cards ? $"{_first + 1}–{Math.Min(types.Count, _first + Cards)} von {types.Count}  ·  Mausrad blättert" : "Karte wählen, dann auf die Insel klicken";
+        var hint = types.Count > Cards
+            ? $"{_first + 1}–{Math.Min(types.Count, _first + Cards)} von {types.Count}  ·  {(Ui.TouchMode ? "‹ › blättert" : "Mausrad blättert")}"
+            : Ui.TouchMode ? "Karte wählen, dann auf die Insel tippen" : "Karte wählen, dann auf die Insel klicken";
         Type.Draw(canvas, hint, 32, 205, Theme.Muted, FontFace.Small);
         var x = 32 + (Cards * (CardWidth + 4)) + 28;
         if (state.Rules.Get(SelectedType) is { } selected)

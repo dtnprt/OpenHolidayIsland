@@ -55,7 +55,7 @@ public sealed partial class MainWindow
     internal static int ButtonOffset(int button) => ButtonOffsets[button];
 
     /// <summary>The part of the screen between the dock and the figures, where windows are put.</summary>
-    internal static UiRect FreeArea(GameUi ui) => OneBar(ui) ? ui.Settings.Toolbar == ToolbarSide.Top
+    internal static UiRect FreeArea(GameUi ui) => ui.TouchMode ? TouchFreeArea(ui) : OneBar(ui) ? ui.Settings.Toolbar == ToolbarSide.Top
             ? new UiRect(0, DockSpace, ui.Width, ui.Height - DockSpace - 8)
             : new UiRect(0, 8, ui.Width, ui.Height - DockSpace - 8)
         : ui.Settings.Toolbar switch
@@ -70,7 +70,7 @@ public sealed partial class MainWindow
 
     /// <summary>Whether figures, tools and speed share one bar at the top or bottom edge.</summary>
     public static bool OneBar(GameUi ui) =>
-        ui.Settings.Toolbar is ToolbarSide.Top or ToolbarSide.Bottom &&
+        !ui.TouchMode && ui.Settings.Toolbar is ToolbarSide.Top or ToolbarSide.Bottom &&
         ui.Width >= 8 + LeastFigures + 10 + DockWidth + 10 + ClockWidth + 8;
 
     // Centred, moved right if the figures need the room, but clear of the clock.
@@ -82,7 +82,7 @@ public sealed partial class MainWindow
 
     private static int BarTop(GameUi ui) => ui.Settings.Toolbar == ToolbarSide.Top ? 8 : ui.Height - BarHeight - 8;
 
-    private int FiguresTop => OneBar(Ui) ? BarTop(Ui) + 2 : Ui.Settings.Toolbar == ToolbarSide.Top ? Height - 54 : 8;
+    private int FiguresTop => Ui.TouchMode ? 8 : OneBar(Ui) ? BarTop(Ui) + 2 : Ui.Settings.Toolbar == ToolbarSide.Top ? Height - 54 : 8;
 
     private bool OverHud(int x, int y) => _hud.Any(r => r.Contains(x, y));
 
@@ -90,7 +90,11 @@ public sealed partial class MainWindow
     {
         PaintMap(canvas.Sub(0, 0, Width, Height));
         _hud.Clear();
-        if (OneBar(Ui))
+        if (Ui.TouchMode)
+        {
+            PaintTouch(canvas);
+        }
+        else if (OneBar(Ui))
         {
             PaintBar(canvas);
         }
@@ -101,12 +105,23 @@ public sealed partial class MainWindow
             PaintDock(canvas);
         }
 
-        PaintZoomButtons(canvas);
+        if (!Ui.TouchMode)
+        {
+            PaintZoomButtons(canvas); // fingers zoom with two, turning is in the tool column
+        }
+
         PaintMinimap(canvas);
         PaintLayerBar(canvas);
         PaintNotices(canvas);
         PaintToast(canvas);
-        PaintPointerInfo(canvas);
+        if (Ui.TouchMode)
+        {
+            PaintPendingBuild(canvas); // no pointer rests anywhere: the card would stick to the last tap
+        }
+        else
+        {
+            PaintPointerInfo(canvas);
+        }
     }
 
     /// <summary>One bar across the screen: figures at the left, tools in the middle, date and speed at the right.</summary>

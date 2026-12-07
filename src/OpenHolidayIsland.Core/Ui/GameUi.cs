@@ -784,7 +784,7 @@ public sealed partial class GameUi
         Invalidate();
     }
 
-    private void Place(UiWindow window)
+    internal void Place(UiWindow window)
     {
         var (x, y) = Settings.Modern ? PlaceModern(window) : window switch
         {
@@ -806,6 +806,11 @@ public sealed partial class GameUi
         var right = free.Right - window.Width - 10;
         var low = free.Bottom - window.Height;
         var high = Math.Min(free.Y, low);
+        if (TouchMode && window is InfoWindow or BuildWindow)
+        {
+            return (centre.X, low); // a sheet at the bottom, the map stays in sight above it
+        }
+
         return window switch
         {
             FinanceWindow or InfoWindow => (right, high),

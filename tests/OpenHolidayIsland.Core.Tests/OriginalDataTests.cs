@@ -1271,4 +1271,47 @@ public sealed class OriginalDataTests
         touch.Up(ui, 3, 400, 300);
         Assert.Equal(ToolKind.Info, ui.Main.Tool); // holding acts like the right button
     }
+
+    [Fact]
+    public void A_tap_puts_a_building_down_and_only_its_button_builds_it()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var ui = new GameUi(root, Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"))) { TouchMode = true };
+        ui.SetScreenSize(960, 540);
+        ui.StartScenario(ui.Installation.EnumerateScenarios()[0]);
+        while (ui.Windows[^1] != ui.Main)
+        {
+            ui.Windows[^1].Close();
+        }
+
+        var main = ui.Main!;
+        var state = ui.State!;
+        var type = state.Rules.Buildings.OfType<BuildingInfo>().First(b => b.IsLodging && b.Cells == 1 && b.Price > 0).Type;
+        main.SelectTool(ToolKind.Build, type);
+        var touch = new TouchInput();
+        var money = state.Money;
+        UiRect? button = null;
+        for (var x = 300; x <= 660 && button is null; x += 30)
+        {
+            for (var y = 150; y <= 400 && button is null; y += 25)
+            {
+                touch.Down(ui, 1, x, y);
+                touch.Up(ui, 1, x, y);
+                ui.Render();
+                button = main.PendingBuildButton;
+            }
+        }
+
+        Assert.NotNull(main.PendingBuild);
+        Assert.Equal(money, state.Money); // a tap only puts it down
+        var b = button!.Value;
+        touch.Down(ui, 1, b.X + (b.Width / 2), b.Y + (b.Height / 2));
+        touch.Up(ui, 1, b.X + (b.Width / 2), b.Y + (b.Height / 2));
+        Assert.True(state.Money < money);
+        Assert.Null(main.PendingBuild);
+    }
 }

@@ -208,6 +208,7 @@ public static partial class UiText
         ("Unterhalt", "Upkeep"), ("Unterhalt:", "Upkeep:"), ("Kapazität", "Capacity"), ("Miete:", "Rent:"), ("Miete/Wo.", "Rent/wk"),
         ("Umsatz", "Turnover"), ("Umsatz:", "Turnover:"), ("Drehen", "Rotate"), ("Tage", "days"), ("Tagen", "days"),
         ("Karte wählen, dann auf die Insel klicken", "Choose a card, then click on the island"),
+        ("Karte wählen, dann auf die Insel tippen", "Choose a card, then tap the island"),
         ("Karte links herum drehen (Q)", "Rotate the map left (Q)"), ("Karte rechts herum drehen (E)", "Rotate the map right (E)"),
         ("Minikarte: klicken oder ziehen (N blendet sie aus)", "Minimap: click or drag (N hides it)"), ("Kompass", "Compass"),
         ("Mitwirkende", "Credits"), ("Die Mitwirkenden des Originals von 1996", "The makers of the original of 1996"),

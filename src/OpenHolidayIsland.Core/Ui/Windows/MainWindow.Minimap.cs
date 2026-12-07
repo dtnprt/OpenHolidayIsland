@@ -27,7 +27,7 @@ public sealed partial class MainWindow
     private void PaintMinimap(UiCanvas canvas)
     {
         var free = FreeArea(Ui);
-        var zoomLeft = Ui.Settings.Toolbar == ToolbarSide.Right ? free.Right - 38 : Width - 44;
+        var zoomLeft = Ui.TouchMode ? free.Right + 6 : Ui.Settings.Toolbar == ToolbarSide.Right ? free.Right - 38 : Width - 44;
         var panel = new UiRect(zoomLeft - MinimapWidth - 16 - 6, free.Bottom - MinimapHeight - 16 - 6, MinimapWidth + 16, MinimapHeight + 16);
         var pin = new UiRect(panel.Right - PinSize - 2, panel.Bottom - PinSize - 2, PinSize, PinSize);
         var folded = !Ui.Settings.Minimap;
