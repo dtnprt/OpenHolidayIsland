@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using OpenHolidayIsland.Core.Data;
 using OpenHolidayIsland.Core.Graphics;
 using OpenHolidayIsland.Core.Media;
 using OpenHolidayIsland.Core.Platform;
@@ -74,6 +75,30 @@ internal sealed unsafe class SdlHost : IDisposable
 
     private static GameUi? LoadUi(StartOptions options)
     {
+        if (options.Import is { } image)
+        {
+            try
+            {
+                Console.WriteLine($"Richte die Spieldaten aus '{image}' ein …");
+                var last = -1;
+                var folder = DiscImport.Import(image, AppPaths.InstalledDataDirectory(), new Reporter(share =>
+                {
+                    var percent = (int)(share * 100);
+                    if (percent / 10 != last / 10)
+                    {
+                        last = percent;
+                        Console.WriteLine($"  {percent} %");
+                    }
+                }));
+                Console.WriteLine($"Spieldaten in '{folder}' eingerichtet.");
+                options = options with { Install = options.Install ?? folder };
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"Abbild nicht eingerichtet: {ex.Message}");
+            }
+        }
+
         var install = AppPaths.FindInstallation(
             options.Install,
             Environment.GetEnvironmentVariable(AppPaths.DataVariable) ?? Environment.GetEnvironmentVariable("OPENHOLIDAY_DATA"),
@@ -105,7 +130,8 @@ internal sealed unsafe class SdlHost : IDisposable
         {
             Console.Error.WriteLine(ex.ToString());
             var message = $"Spieldaten konnten nicht aus '{install}' geladen werden:\n{ex.Message}\n\n" +
-                          $"Start mit --install=PFAD oder Umgebungsvariable {AppPaths.DataVariable}.";
+                          $"Start mit --install=PFAD oder Umgebungsvariable {AppPaths.DataVariable}, " +
+                          "oder einmal mit --import=ABBILD (.iso, .bin, .cue, .mdf der CD) zum Einrichten.";
             if (options.Screenshot is null)
             {
                 SDL_ShowSimpleMessageBox(
@@ -638,5 +664,11 @@ internal sealed unsafe class SdlHost : IDisposable
             SDL_DestroyWindow(_window);
             _window = null;
         }
+    }
+
+    // Reports at once on the copying thread (Progress<T> would post to the thread pool).
+    private sealed class Reporter(Action<double> report) : IProgress<double>
+    {
+        public void Report(double value) => report(value);
     }
 }

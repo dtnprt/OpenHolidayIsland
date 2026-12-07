@@ -46,6 +46,7 @@ dotnet run -c Release --project src/OpenHolidayIsland.App -- --install=C:\Pfad\z
 | Option | Wirkung |
 |---|---|
 | `--install=PFAD` | Datenordner (sonst `OPENHOLIDAYISLAND_DATA`, `data/cd-ext` oder `data/cd`) |
+| `--import=ABBILD` | Spieldaten einmalig aus einem Abbild der CD einrichten (`.iso`, `.bin`, `.cue`, `.mdf`) |
 | `--scenario=NAME` | direkt in ein Szenario starten |
 | `--scale=N` | feste ganzzahlige Skalierung |
 | `--fullscreen`, `--window` | im Vollbild bzw. im Fenster starten |
@@ -65,6 +66,10 @@ Godot-Version beim ersten Start dorthin kopiert.
 
 Die Pakete unter `dist/` enthalten die .NET-Laufzeit und SDL3, aber keine Spieldaten. Diese gehören nach
 `data/cd-ext` bzw. `data/cd` neben das Programm oder werden mit `--install=PFAD` angegeben.
+Am einfachsten richtet das Spiel sie selbst aus einem Abbild der eigenen CD ein:
+`OpenHolidayIsland --import=holiday.iso` kopiert die benötigten Dateien (ohne Setup) in den Benutzerordner
+(`~/.local/share/OpenHolidayIsland/data`, unter Windows `%APPDATA%\OpenHolidayIsland\data`), danach genügt ein
+Start ohne Angaben.
 
 ## Bedienung
 

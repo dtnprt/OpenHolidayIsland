@@ -59,6 +59,12 @@ public static class AppPaths
             yield return candidate;
         }
 
+        // set up from a disc image (DiscImport); the English disc only when no German one is there
+        foreach (var name in new[] { "cd-ext", "cd", "cd-en" })
+        {
+            yield return Path.Combine(InstalledDataDirectory(), name);
+        }
+
         static IEnumerable<string> Discs(string directory) =>
             [
                 Path.Combine(directory, "data", "cd-ext"),
@@ -78,6 +84,9 @@ public static class AppPaths
 
     /// <summary>The data folder of the project's former name (OpenHoliday): saves, settings and sound fonts.</summary>
     public static string FormerDataDirectory() => Path.Combine(UserDataRoot(), FormerApplicationName);
+
+    /// <summary>The game data set up from disc images: one folder per disc (cd, cd-ext, cd-en).</summary>
+    public static string InstalledDataDirectory() => Path.Combine(DataDirectory(), "data");
 
     /// <summary>The folder with saves, settings and sound fonts of the current name.</summary>
     public static string DataDirectory() => Path.Combine(UserDataRoot(), ApplicationName);

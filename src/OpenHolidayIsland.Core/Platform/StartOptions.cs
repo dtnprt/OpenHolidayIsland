@@ -4,13 +4,13 @@ namespace OpenHolidayIsland.Core.Platform;
 
 /// <summary>
 /// Command line of the game: --install=PATH, --scenario=NAME, --scale=N, --fullscreen, --window, --nointro,
-/// --screenshot=FILE.
+/// --screenshot=FILE, --import=IMAGE (sets up the data from a disc image first).
 /// </summary>
-public sealed record StartOptions(string? Install, string? Scenario, int? Scale, bool NoIntro, string? Screenshot, bool? Fullscreen = null, bool NoUpdateCheck = false)
+public sealed record StartOptions(string? Install, string? Scenario, int? Scale, bool NoIntro, string? Screenshot, bool? Fullscreen = null, bool NoUpdateCheck = false, string? Import = null)
 {
     public const string Usage =
         "OpenHolidayIsland [--install=PFAD] [--scenario=NAME] [--scale=N] [--fullscreen|--window] [--nointro] " +
-        "[--screenshot=DATEI.png] [--no-update-check]";
+        "[--screenshot=DATEI.png] [--no-update-check] [--import=ABBILD.iso|.bin|.cue|.mdf]";
 
     public static StartOptions Parse(IReadOnlyList<string> arguments)
     {
@@ -28,6 +28,7 @@ public sealed record StartOptions(string? Install, string? Scenario, int? Scale,
             arguments.Contains("--nointro"),
             Value("screenshot"),
             arguments.Contains("--fullscreen") ? true : arguments.Contains("--window") ? false : null,
-            arguments.Contains("--no-update-check"));
+            arguments.Contains("--no-update-check"),
+            Value("import"));
     }
 }
