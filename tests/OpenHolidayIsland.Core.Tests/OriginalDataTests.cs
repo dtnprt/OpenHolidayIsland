@@ -35,6 +35,33 @@ public sealed class OriginalDataTests
     }
 
     [Fact]
+    public void Every_scenario_is_covered_by_the_file_layout_to_the_last_byte()
+    {
+        if (Install() is not { } root)
+        {
+            return;
+        }
+
+        var installation = GameDataInstallation.Open(root);
+        foreach (var scenario in installation.EnumerateScenarios())
+        {
+            using var buffer = new MemoryStream();
+            using (var stream = installation.Files.OpenRead(scenario))
+            {
+                stream.CopyTo(buffer);
+            }
+
+            var file = buffer.ToArray();
+            var layout = LegacyFileLayout.TryRead(file);
+
+            Assert.True(layout is not null, scenario);
+            var islands = layout[LegacyFileLayout.Islands];
+            Assert.Equal(LegacyScenarioState.ListOffset + 2, islands.Offset);
+            Assert.Equal(0, islands.Length % LegacyFileLayout.IslandSize);
+        }
+    }
+
+    [Fact]
     public void Slope_shapes_follow_from_the_vertex_heights_in_every_scenario()
     {
         if (Install() is not { } root)

@@ -55,8 +55,8 @@ public sealed class GameSessionTests
     {
         var gridOffset = LegacyScenarioReader.RuntimeGridOffset;
         var gridSize = LegacyMapGrid.StorageCellCount;
-        var objectPoolOffset = LegacyScenarioReader.ObjectPoolOffset;
-        var bytes = new byte[objectPoolOffset + LegacyObjectPool.StorageSize];
+        var bytes = LegacyFileFixture.Create(owners: 1);
+        var objectPoolOffset = LegacyFileLayout.TryRead(bytes)![LegacyScenarioReader.ObjectPoolSection].Offset;
         bytes[0] = 5;
         Encoding.ASCII.GetBytes("1.000").CopyTo(bytes, 1);
         bytes[7 + 0x3f] = 8;

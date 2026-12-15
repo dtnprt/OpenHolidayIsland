@@ -829,7 +829,7 @@ public sealed class GameStateTests : IDisposable
     {
         var gridOffset = LegacyScenarioReader.RuntimeGridOffset;
         var gridSize = LegacyMapGrid.StorageCellCount;
-        var bytes = new byte[LegacyScenarioReader.ObjectPoolOffset + LegacyObjectPool.StorageSize];
+        var bytes = new byte[0xb0369]; // grids and some room behind them, no lists
         bytes[0] = 5;
         Encoding.ASCII.GetBytes("1.000").CopyTo(bytes, 1);
         bytes.AsSpan(gridOffset, gridSize).Fill(1);                       // one island

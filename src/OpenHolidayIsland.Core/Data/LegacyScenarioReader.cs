@@ -2,16 +2,18 @@ namespace OpenHolidayIsland.Core.Data;
 
 public static class LegacyScenarioReader
 {
-    private const int NameTableOffsetAfterVersion = 0x3f;
-    private const int NameTableCount = 9;
+    private const int NameTablesOffset = 0x46; // DS:0102, then DS:0902
+    private const int OwnerNames = 8; // owners 1..8
+    private const int NameChoices = 9; // "keiner" and the eight owners
     private const int NameSlotStride = 0x100;
-    private const int NameTableStride = NameTableCount * NameSlotStride;
-    private const int NameTableCountInFile = 2;
+    private const int NameTablesEnd = NameTablesOffset + ((OwnerNames + NameChoices) * NameSlotStride);
     public const int RuntimeGridBlockCount = 9;
     private const int RuntimeGridSideLength = 0xfb;
     private const int RuntimeGridBlockSize = RuntimeGridSideLength * RuntimeGridSideLength;
     public const int RuntimeGridOffset = 0x1147;
-    public const int ObjectPoolOffset = 0xa0941;
+
+    /// <summary>The object pool (<c>DS:6FD6</c>, 1601 records of 40 bytes) in <see cref="LegacyFileLayout"/>.</summary>
+    public const string ObjectPoolSection = "6FD6";
 
     public static LegacyScenarioDocument Read(Stream source)
     {
@@ -28,22 +30,17 @@ public static class LegacyScenarioReader
         using var headerStream = new MemoryStream(file, writable: false);
         var version = LegacyMapVersionPrefix.Read(headerStream).Version;
         var payloadOffset = checked((int)headerStream.Position);
-        var firstTableOffset = checked(payloadOffset + NameTableOffsetAfterVersion);
-        var lastNameSlotOffset = checked(
-            firstTableOffset + (NameTableCountInFile * NameTableStride) - NameSlotStride);
-        var requiredLength = checked(lastNameSlotOffset + 1);
-        if (file.Length < requiredLength)
+        if (file.Length < NameTablesEnd)
         {
             throw new InvalidDataException(
-                $"Scenario is truncated before its fixed name tables; expected at least {requiredLength} bytes.");
+                $"Scenario is truncated before its fixed name tables; expected at least {NameTablesEnd} bytes.");
         }
 
-        var nameTables = new IReadOnlyList<string>[NameTableCountInFile];
-        for (var tableIndex = 0; tableIndex < NameTableCountInFile; tableIndex++)
-        {
-            var tableOffset = firstTableOffset + (tableIndex * NameTableStride);
-            nameTables[tableIndex] = ReadNameTable(file, tableOffset);
-        }
+        IReadOnlyList<string>[] nameTables =
+        [
+            ReadNameTable(file, NameTablesOffset, OwnerNames),
+            ReadNameTable(file, NameTablesOffset + (OwnerNames * NameSlotStride), NameChoices),
+        ];
 
         var gridOffset = RuntimeGridOffset;
         var gridDataEnd = checked(gridOffset + (RuntimeGridBlockCount * RuntimeGridBlockSize));
@@ -51,13 +48,6 @@ public static class LegacyScenarioReader
         {
             throw new InvalidDataException(
                 $"Scenario is truncated before its fixed runtime grid blocks; expected at least {gridDataEnd} bytes.");
-        }
-
-        var objectPoolEnd = checked(ObjectPoolOffset + LegacyObjectPool.StorageSize);
-        if (file.Length < objectPoolEnd)
-        {
-            throw new InvalidDataException(
-                $"Scenario is truncated before its fixed object pool; expected at least {objectPoolEnd} bytes.");
         }
 
         var gridBlocks = new ReadOnlyMemory<byte>[RuntimeGridBlockCount];
@@ -68,7 +58,11 @@ public static class LegacyScenarioReader
                 RuntimeGridBlockSize);
         }
 
-        var objectPoolBlock = file.AsMemory(ObjectPoolOffset, LegacyObjectPool.StorageSize);
+        // The object pool follows the lists, so its place varies; empty if the file does not have the layout.
+        var layout = LegacyFileLayout.TryRead(file);
+        var objectPoolBlock = layout is null
+            ? new byte[LegacyObjectPool.StorageSize]
+            : file.AsMemory(layout[ObjectPoolSection].Offset, LegacyObjectPool.StorageSize);
 
         return new LegacyScenarioDocument(
             version,
@@ -83,10 +77,10 @@ public static class LegacyScenarioReader
         };
     }
 
-    private static IReadOnlyList<string> ReadNameTable(byte[] file, int tableOffset)
+    private static IReadOnlyList<string> ReadNameTable(byte[] file, int tableOffset, int count)
     {
-        var names = new string[NameTableCount];
-        for (var index = 0; index < NameTableCount; index++)
+        var names = new string[count];
+        for (var index = 0; index < count; index++)
         {
             var slotOffset = checked(tableOffset + (index * NameSlotStride));
             if (slotOffset >= file.Length)
