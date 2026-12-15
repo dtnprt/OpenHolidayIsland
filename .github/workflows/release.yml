@@ -29,3 +29,23 @@ jobs:
           flag=""
           case "${GITHUB_REF_NAME}" in *-*) flag="--prerelease";; esac
           gh release create "${GITHUB_REF_NAME}" dist/*.tar.gz dist/*.zip dist/SHA256SUMS --title "${GITHUB_REF_NAME}" --generate-notes $flag
+
+  # Windows-Installer (Inno Setup) zum selben Release; die Update-Prüfung des Spiels nimmt weiter nur .zip/.tar.gz.
+  installer:
+    needs: release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Inno Setup
+        run: choco install innosetup --no-progress -y
+      - name: Installer
+        shell: pwsh
+        run: ./installer/build.ps1
+      - name: Zum Release legen
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload $env:GITHUB_REF_NAME (Get-ChildItem dist/*-setup.exe).FullName --clobber

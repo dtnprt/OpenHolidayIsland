@@ -157,7 +157,7 @@ internal static unsafe class SdlSetup
     }
 
     // A small window with a bar while the files are copied.
-    private static string ImportWithProgress(string image)
+    internal static string ImportWithProgress(string image)
     {
         SDL_Window* window;
         SDL_Renderer* renderer;

@@ -65,6 +65,19 @@ internal sealed unsafe class SdlHost : IDisposable
 
         try
         {
+            if (options is { ImportOnly: true, Import: { } only })
+            {
+                // for the installer: set up the data, show a message if it fails, and quit
+                if (TryImport(only, window: true) is not null)
+                {
+                    return 0;
+                }
+
+                SDL_ShowSimpleMessageBox(SDL_MessageBoxFlags.SDL_MESSAGEBOX_ERROR, AppPaths.ApplicationName,
+                    $"Die Spieldaten konnten nicht aus '{only}' eingerichtet werden. Beim ersten Start fragt das Spiel erneut danach.", null);
+                return 1;
+            }
+
             var ui = LoadUi(options, out var failure);
             if (ui is null && failure is not null && options.Screenshot is null && SdlSetup.Offer(failure) is { } folder)
             {
@@ -91,31 +104,46 @@ internal sealed unsafe class SdlHost : IDisposable
         }
     }
 
+    /// <summary>
+    /// Sets up the game data from a disc image (<c>--import</c>); null if that fails. With a window the progress shows in
+    /// it, otherwise (screenshot runs, tests) on the console.
+    /// </summary>
+    private static string? TryImport(string image, bool window)
+    {
+        try
+        {
+            Console.WriteLine($"Richte die Spieldaten aus '{image}' ein …");
+            if (window)
+            {
+                return SdlSetup.ImportWithProgress(image);
+            }
+
+            var last = -1;
+            var folder = DiscImport.Import(image, AppPaths.InstalledDataDirectory(), new Reporter(share =>
+            {
+                var percent = (int)(share * 100);
+                if (percent / 10 != last / 10)
+                {
+                    last = percent;
+                    Console.WriteLine($"  {percent} %");
+                }
+            }));
+            Console.WriteLine($"Spieldaten in '{folder}' eingerichtet.");
+            return folder;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine($"Abbild nicht eingerichtet: {ex.Message}");
+            return null;
+        }
+    }
+
     private static GameUi? LoadUi(StartOptions options, out string? failure)
     {
         failure = null;
-        if (options.Import is { } image)
+        if (options.Import is { } image && TryImport(image, options.Screenshot is null) is { } folder)
         {
-            try
-            {
-                Console.WriteLine($"Richte die Spieldaten aus '{image}' ein …");
-                var last = -1;
-                var folder = DiscImport.Import(image, AppPaths.InstalledDataDirectory(), new Reporter(share =>
-                {
-                    var percent = (int)(share * 100);
-                    if (percent / 10 != last / 10)
-                    {
-                        last = percent;
-                        Console.WriteLine($"  {percent} %");
-                    }
-                }));
-                Console.WriteLine($"Spieldaten in '{folder}' eingerichtet.");
-                options = options with { Install = options.Install ?? folder };
-            }
-            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
-            {
-                Console.Error.WriteLine($"Abbild nicht eingerichtet: {ex.Message}");
-            }
+            options = options with { Install = options.Install ?? folder };
         }
 
         var install = AppPaths.FindInstallation(

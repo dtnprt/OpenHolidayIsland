@@ -29,6 +29,19 @@ Alle Bilder zeigen die Grafik einer eigenen Installation des Originalspiels; das
 
 SDL3 (Fenster, Eingabe, Ton) kommt über das NuGet-Paket `ppy.SDL3-CS` mit.
 
+## Installation unter Windows
+
+Jedes Release enthält `OpenHolidayIsland-<version>-win-x64-setup.exe` (Windows 10 oder 11). Der Installer richtet das Spiel
+ohne Administratorrechte für den angemeldeten Benutzer ein; die Deinstallation lässt Spielstände und Spieldaten stehen.
+Er ist nicht signiert, Windows meldet deshalb „Der Computer wurde durch Windows geschützt“: über „Weitere Informationen“
+und „Trotzdem ausführen“ geht es weiter.
+
+Die Spieldaten bringt er nicht mit. Liegen sie neben dem Installer, übernimmt er sie (nur, wenn es noch keine gibt):
+
+- ein Ordner `cd-ext`, `cd` oder `cd-en` (auch unter `data\`) wird nach `%APPDATA%\OpenHolidayIsland\data` kopiert;
+- sonst richtet das Spiel die Daten aus einem Abbild der CD ein (`.cue`, `.iso` oder `.mdf` neben dem Installer);
+- ohne beides fragt das Spiel beim ersten Start nach einem Abbild.
+
 ## Starten
 
 ```sh
@@ -46,7 +59,8 @@ dotnet run -c Release --project src/OpenHolidayIsland.App -- --install=C:\Pfad\z
 | Option | Wirkung |
 |---|---|
 | `--install=PFAD` | Datenordner (sonst `OPENHOLIDAYISLAND_DATA`, `data/cd-ext` oder `data/cd`) |
-| `--import=ABBILD` | Spieldaten einmalig aus einem Abbild der CD einrichten (`.iso`, `.bin`, `.cue`, `.mdf`) |
+| `--import=ABBILD` | Spieldaten einmalig aus einem Abbild der CD einrichten (`.iso`, `.bin`, `.cue`, `.mdf`), danach startet das Spiel |
+| `--import-only` | mit `--import`: nur einrichten und beenden (so ruft der Installer es auf) |
 | `--scenario=NAME` | direkt in ein Szenario starten |
 | `--scale=N` | feste ganzzahlige Skalierung |
 | `--fullscreen`, `--window` | im Vollbild bzw. im Fenster starten |
@@ -64,6 +78,8 @@ Ordner noch nicht, werden die Spielstände der früheren Godot-Version beim erst
 ```sh
 ./publish.sh linux-x64 win-x64       # unter Windows: ./publish.ps1
 ```
+
+Den Windows-Installer baut `./installer/build.ps1` (Windows mit [Inno Setup](https://jrsoftware.org/isdl.php)).
 
 Die Pakete unter `dist/` enthalten die .NET-Laufzeit und SDL3, aber keine Spieldaten. Diese gehören nach
 `data/cd-ext` bzw. `data/cd` neben das Programm oder werden mit `--install=PFAD` angegeben.
@@ -171,7 +187,7 @@ dotnet test OpenHolidayIsland.Linux.slnf     # unter Windows auch: dotnet test O
 
 Die Monatsabrechnung (Gäste, Inselqualität, Ruf, Preise, Kosten) und die Szenarioziele sind aus dem
 Originalcode rekonstruiert. Auch die Computergegner folgen dem Originalcode. Nicht alles ist Original oder vorhanden:
-Brücken, Kartendrehung, einige Figuren (Hai, Ölteppich, Flugzeuge) und das Laden originaler Spielstände fehlen noch;
+Brücken, einige Figuren (Hai, Ölteppich, Flugzeuge) und das Laden originaler Spielstände fehlen noch;
 Sabotage, Auktionen mit Mitbietern, Ereignisse, Highscore und Spielende sind dabei. Der Vorspann lässt sich mit einem Klick überspringen
 oder mit `--nointro` abschalten.
 

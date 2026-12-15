@@ -109,6 +109,11 @@ public sealed class PlatformTests : IDisposable
         Assert.Equal(new StartOptions("/x", null, 3, true, null), options);
         Assert.True(StartOptions.Parse(["--fullscreen"]).Fullscreen);
         Assert.False(StartOptions.Parse(["--window"]).Fullscreen);
+
+        var setup = StartOptions.Parse(["--import=/d/holiday.cue", "--import-only"]);
+        Assert.Equal("/d/holiday.cue", setup.Import);
+        Assert.True(setup.ImportOnly);
+        Assert.False(StartOptions.Parse(["--import=/d/holiday.cue"]).ImportOnly);
     }
 
     [Fact]
