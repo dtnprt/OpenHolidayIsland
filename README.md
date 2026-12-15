@@ -5,6 +5,8 @@
 Neuimplementierung der Engine von **Holiday Island** (1996). OpenHolidayIsland liest die Originaldaten einer
 lokalen Installation (Grafik, Tabellen, Texte, Szenarien, Ton) und stellt die Oberfläche im Original-Look dar.
 
+Website mit Anleitung und Downloads: <https://dtnprt.github.io/openholidayisland/>
+
 <p align="center"><img src="docs/screenshots/hero.png" alt="Eine Ferieninsel in der modernen Oberfläche" width="900"></p>
 
 ## Bilder
